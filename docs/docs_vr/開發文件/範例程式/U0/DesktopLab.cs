@@ -8,7 +8,6 @@ using UnityEngine.Events;
 
 namespace AudioBugs.Tutorial
 {
-    public interface IXrTrackingPoseCompensator { void RefreshTrackingPose(); }
 
     // 桌面教學入口；OnGUI、V 鍵及樣本音色不作為正式觀眾介面。
     [DefaultExecutionOrder(-300)]
@@ -28,7 +27,6 @@ namespace AudioBugs.Tutorial
         public Transform exitAnchor;
         public Transform trackingOrigin;
         public Behaviour xrMoveProvider;
-        public Behaviour xrLookProvider;
         public GameObject rainEffects;
         public UnityEvent onRainStarted = new UnityEvent();
         public bool showDeveloperPanel = true;
@@ -169,7 +167,6 @@ namespace AudioBugs.Tutorial
 
         private void Update()
         {
-            (xrLookProvider as IXrTrackingPoseCompensator)?.RefreshTrackingPose();
             try {
                 if (useExternalPose && (trackedHead == null || trackedAim == null)) return;
                 if (!useExternalPose) UpdateDesktopLook();

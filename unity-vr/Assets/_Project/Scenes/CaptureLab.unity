@@ -392,12 +392,8 @@ MonoBehaviour:
   lab: {fileID: 732456099}
   xrOrigin: {fileID: 470154421}
   lookAction: {fileID: 7435711141183699997, guid: d41e0b7e93b84bd4387c807e55e0ade3, type: 3}
-  resetAction: {fileID: -2935751457169866663, guid: d41e0b7e93b84bd4387c807e55e0ade3, type: 3}
-  yawSpeed: 45
-  pitchSpeed: 25
-  maxPitch: 30
+  yawSpeed: 30
   deadzone: 0.2
-  enablePitch: 1
 --- !u!1001 &482254517
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -518,7 +514,6 @@ MonoBehaviour:
   exitAnchor: {fileID: 0}
   trackingOrigin: {fileID: 0}
   xrMoveProvider: {fileID: 659081110}
-  xrLookProvider: {fileID: 470154422}
   rainEffects: {fileID: 0}
   onRainStarted:
     m_PersistentCalls:
