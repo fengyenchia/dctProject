@@ -57,13 +57,13 @@ namespace AudioBugs.Editor
             Require(!simulator.activeSelf && origin.gameObject.activeInHierarchy, "Quest must use the Rig without Simulator.");
             Require(scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>(true)).Count(camera => camera.isActiveAndEnabled) == 1,
                 "QuestLab must have exactly one active camera.");
-            Require(lab.xrLookProvider == look && guard.trackingSpace == origin.CameraFloorOffsetObject.transform,
+            Require(look != null && guard.look == look && guard.trackingSpace == origin.CameraFloorOffsetObject.transform,
                 "Look and raw physical tracking space must be assigned.");
             RightStickLookSetup.ValidateRuntimeMathAndGates();
             RightStickLookSetup.ValidateInputBindings();
             ValidateBoundaryCoordinates(guard);
             Directory.CreateDirectory("Logs");
-            File.WriteAllText("Logs/QuestLookValidation.txt", "PASS: CaptureLab copied unchanged; QuestLab GUID retained; Simulator disabled; one camera; right-stick actions wired; guard raw-space bounds unaffected by translation/yaw/pitch; real head displacement detected. Hardware Link/comfort tests remain pending.\n");
+            File.WriteAllText("Logs/QuestLookValidation.txt", "PASS: CaptureLab copied unchanged; QuestLab GUID retained; Simulator disabled; one camera; right-stick actions wired; guard raw-space bounds unaffected by translation/yaw; real head displacement detected. Hardware Link/comfort tests remain pending.\n");
             Debug.Log("QUEST_LOOK_VALIDATED: newest CaptureLab copied, Simulator disabled, look/guard wired, raw boundary math and all U3 input gates passed. Quest hardware validation remains pending.");
         }
 
@@ -83,16 +83,15 @@ namespace AudioBugs.Editor
                 var rules = new GameRules(17); rules.Begin(); rules.CompleteIntro(); rules.CompleteTutorial(); rulesField.SetValue(lab, rules);
                 lab.poseValid = lab.calibrationValid = true;
                 head.localPosition = new Vector3(.2f, 1.6f, .1f);
-                look.ResetLook();
+                look.RequireNeutral();
                 centreField.SetValue(guard, space.InverseTransformPoint(head.position));
                 root.position += new Vector3(15f, 0f, 9f);
                 root.RotateAround(head.position, Vector3.up, 70f);
                 var step = typeof(RightStickLook).GetMethod("ProcessInput", BindingFlags.Instance | BindingFlags.NonPublic);
-                step.Invoke(look, new object[] { Vector2.zero, false, .1f });
-                for (int i = 0; i < 15; i++) step.Invoke(look, new object[] { Vector2.up, false, .1f });
-                Require(guard.PhysicalRadius < .001f, "Virtual translation/yaw/pitch must not change raw physical radius.");
+                step.Invoke(look, new object[] { Vector2.zero, .1f });
+                for (int i = 0; i < 15; i++) step.Invoke(look, new object[] { Vector2.right, .1f });
+                Require(guard.PhysicalRadius < .001f, "Virtual translation/yaw must not change raw physical radius.");
                 head.localPosition += Vector3.right * 1.6f;
-                look.RefreshTrackingPose();
                 Require(Mathf.Abs(guard.PhysicalRadius - 1.6f) < .001f, "Actual raw displacement must still detect the 1.5 m boundary.");
                 guard.calibrated = true;
                 typeof(ExhibitGuard).GetMethod("OriginChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(guard, new object[] { null });
@@ -102,7 +101,7 @@ namespace AudioBugs.Editor
                 typeof(ExhibitGuard).GetMethod("FocusChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(guard, new object[] { false });
                 Require(!lab.poseValid && lab.Rules.Paused && !lab.CanMove, "Focus loss must immediately stop artificial movement.");
             } finally {
-                look.ResetLook();
+                look.RequireNeutral();
                 head.localPosition = headPosition;
                 space.SetLocalPositionAndRotation(offsetPosition, offsetRotation);
                 root.SetPositionAndRotation(rootPosition, rootRotation);

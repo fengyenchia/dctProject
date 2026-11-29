@@ -392,12 +392,8 @@ MonoBehaviour:
   lab: {fileID: 732456099}
   xrOrigin: {fileID: 470154421}
   lookAction: {fileID: 7435711141183699997, guid: d41e0b7e93b84bd4387c807e55e0ade3, type: 3}
-  resetAction: {fileID: -2935751457169866663, guid: d41e0b7e93b84bd4387c807e55e0ade3, type: 3}
-  yawSpeed: 45
-  pitchSpeed: 25
-  maxPitch: 30
+  yawSpeed: 30
   deadzone: 0.2
-  enablePitch: 1
 --- !u!4 &470154423 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1680501587, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
@@ -533,7 +529,6 @@ MonoBehaviour:
   exitAnchor: {fileID: 0}
   trackingOrigin: {fileID: 470154423}
   xrMoveProvider: {fileID: 659081110}
-  xrLookProvider: {fileID: 470154422}
   rainEffects: {fileID: 0}
   onRainStarted:
     m_PersistentCalls:
