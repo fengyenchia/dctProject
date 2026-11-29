@@ -142,9 +142,7 @@ namespace AudioBugs.Tutorial
         {
             if (!TrackingReady() || lab.trackedHead == null) { StopInteraction("Cannot calibrate without valid Link pose"); return; }
             lab.SetPaused(true);
-            // Also covers this component's own button, not only the shared event.
-            look.ResetLook();
-            look.RefreshTrackingPose();
+            look.RequireNeutral();
             var head = lab.trackedHead;
             origin.RotateAround(head.position, Vector3.up, -head.eulerAngles.y);
             if (lab.Rules.Phase == GamePhase.Ready) {
