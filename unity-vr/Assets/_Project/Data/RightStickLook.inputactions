@@ -1,0 +1,34 @@
+{
+  "name": "RightStickLook",
+  "maps": [
+    {
+      "name": "View",
+      "id": "7f267895-5250-4ba1-8998-e26816fca5b6",
+      "actions": [
+        {
+          "name": "Look",
+          "type": "Value",
+          "id": "9e2d38df-ecf1-44e9-b243-5b9fb3b35172",
+          "expectedControlType": "Vector2",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        }
+      ],
+      "bindings": [
+        {
+          "name": "",
+          "id": "61c3666e-0ae8-4323-a015-759645d233f2",
+          "path": "<XRController>{RightHand}/{Primary2DAxis}",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Look",
+          "isComposite": false,
+          "isPartOfComposite": false
+        }
+      ]
+    }
+  ],
+  "controlSchemes": []
+}
