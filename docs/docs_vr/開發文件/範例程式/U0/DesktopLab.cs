@@ -91,7 +91,7 @@ namespace AudioBugs.Tutorial
         public string CurrentTargetId { get; private set; }
         public BugState CurrentTarget => rules.Groups.FirstOrDefault(g => g.Id == CurrentTargetId);
         public Vector3 PlayerHeadPosition => Head.position;
-        public bool CanInteract => !rules.Paused && poseValid && Inside;
+        public bool CanInteract => !rules.Paused && poseValid && calibrationValid && Inside;
         internal Behaviour EndingPresenter { get; set; }
         private Vector3 StationPosition => stationAnchor == null ? station : stationAnchor.position;
         private Vector3 ExitPosition => exitAnchor == null
@@ -188,7 +188,7 @@ namespace AudioBugs.Tutorial
             }
         }
 
-        private Transform Head => useExternalPose ? trackedHead : labCamera.transform;
+        private Transform Head => useExternalPose ? trackedHead : labCamera == null ? null : labCamera.transform;
         // 桌面射線與畫面中心一致；虛擬到站前端使用另一個位置，不能混作瞄準原點。
         private Vector3 AimPosition => useExternalPose ? trackedAim.position : Head.position;
         private Vector3 AimForward => useExternalPose ? trackedAim.forward : Head.forward;
@@ -212,7 +212,7 @@ namespace AudioBugs.Tutorial
             rules.Phase == GamePhase.Return || rules.Phase == GamePhase.Recycling || rules.Phase == GamePhase.ExitRoute);
 
         private bool CaptureHeld => useExternalPose
-            ? captureTrigger.action != null && captureTrigger.action.ReadValue<float>() >= .5f
+            ? captureTrigger.action?.IsPressed() == true
             : desktopCursorCaptured && Mouse.current != null && Mouse.current.leftButton.isPressed;
 
         private void Update()
@@ -259,7 +259,7 @@ namespace AudioBugs.Tutorial
                 } else { CurrentTargetId = null; mask.SetActive(false); }
                 if (rules.CanRecycle) {
                     float headDistance = Vector2.Distance(new Vector2(Head.position.x, Head.position.z), new Vector2(StationPosition.x, StationPosition.z));
-                    var tip = trackedTip != null ? trackedTip.position : useExternalPose
+                    var tip = useExternalPose && trackedTip != null ? trackedTip.position : useExternalPose
                         ? AimPosition + AimForward * .55f : Head.position + Vector3.down * .55f + Head.forward * .55f;
                     bool tipInside = stationZone == null ? Vector3.Distance(tip, StationPosition) <= .4f
                         : Vector3.Distance(stationZone.ClosestPoint(tip), tip) <= .001f;
@@ -709,7 +709,7 @@ namespace AudioBugs.Tutorial
             foreach (var group in rules.Groups.Where(g => !g.Suspended))
                 GUILayout.Label($"Variant {GameRules.VariantCode(group.Variant)}: {group.Progress:P0} | gain {group.Gain:F2}");
             if (rules.CanRecycle && !rules.StationVisited)
-                GUILayout.Label("Reach the far end of the street and aim the tip at the station.");
+                GUILayout.Label("Reach the far end of the street and bring the tip into the station.");
             if (rules.Phase == GamePhase.ExitRoute)
             {
                 GUILayout.Label(exitMarker != null && exitAnchor == null

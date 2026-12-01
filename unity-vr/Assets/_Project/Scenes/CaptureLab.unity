@@ -394,6 +394,11 @@ MonoBehaviour:
   lookAction: {fileID: 7435711141183699997, guid: d41e0b7e93b84bd4387c807e55e0ade3, type: 3}
   yawSpeed: 30
   deadzone: 0.2
+--- !u!4 &470154424 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1717954561962503726, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
+  m_PrefabInstance: {fileID: 470154419}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &482254517
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -513,6 +518,7 @@ MonoBehaviour:
   stationZone: {fileID: 0}
   exitAnchor: {fileID: 0}
   trackingOrigin: {fileID: 0}
+  xrLocomotionRoot: {fileID: 470154424}
   xrMoveProvider: {fileID: 659081110}
   rainEffects: {fileID: 0}
   onRainStarted:
@@ -524,6 +530,19 @@ MonoBehaviour:
   trackedHead: {fileID: 1204327593}
   trackedAim: {fileID: 1829180504}
   trackedTip: {fileID: 2038959344}
+  captureTrigger:
+    m_UseReference: 1
+    m_Action:
+      m_Name: Capture
+      m_Type: 1
+      m_ExpectedControlType: Button
+      m_Id:
+      m_Processors:
+      m_Interactions:
+      m_SingletonActionBindings: []
+      m_Flags: 0
+    m_Reference: {fileID: 83097790271614945, guid: c348712bda248c246b8c49b3db54643f, type: 3}
+  catcherVisual: {fileID: 1359474888}
   uiBusy: 0
   poseValid: 1
   calibrationValid: 1
