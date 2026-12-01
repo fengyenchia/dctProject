@@ -80,7 +80,10 @@ namespace AudioBugs.Editor
             var oldCentre = centreField.GetValue(guard);
             bool pose = lab.poseValid, calibration = lab.calibrationValid;
             try {
-                var rules = new GameRules(17); rules.Begin(); rules.CompleteIntro(); rules.CompleteTutorial(); rulesField.SetValue(lab, rules);
+                var rules = new GameRules(17);
+                Require(rules.Begin() && rules.CompleteTutorial(developmentSkip: true) && rules.Phase == GamePhase.Active,
+                    "Quest boundary validation must start in free exploration.");
+                rulesField.SetValue(lab, rules);
                 lab.poseValid = lab.calibrationValid = true;
                 head.localPosition = new Vector3(.2f, 1.6f, .1f);
                 look.RequireNeutral();
