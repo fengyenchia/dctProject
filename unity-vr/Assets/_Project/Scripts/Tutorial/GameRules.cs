@@ -5,7 +5,7 @@ using System.Linq;
 // 教學用純 C# 核心：不依賴 XR、材質、網頁或音訊套件。
 namespace AudioBugs.Tutorial
 {
-    public enum GamePhase { Ready, Intro, Tutorial, Active, Return, Recycling, ExitRoute, EndingVideo, ThankYou, Ending }
+    public enum GamePhase { Ready, Intro, Tutorial, Active, Return, Recycling, ExitRoute, EndingVideo, ThankYou, Ending, AutoReturn }
 
     public sealed class BugState
     {
@@ -14,26 +14,31 @@ namespace AudioBugs.Tutorial
         public int Variant;
         public float Seconds;
         public float VoiceAge = -1f;
+        public bool Suspended;
+        public bool Scanned;
+        public float MotionSeconds;
         public float Progress => Math.Min(1f, Seconds / 3f);
         public float Gain => 1f - Progress;
         public float VoiceVisibility => VoiceAge < 0f || VoiceAge >= 4f ? 0f
             : VoiceAge <= 3f ? VoiceAge / 3f : 4f - VoiceAge;
-        public float Visibility => Math.Max(Progress, VoiceVisibility);
+        public float Visibility => Suspended ? 0f : Math.Max(Math.Max(Progress, VoiceVisibility), Scanned ? .18f : 0f);
     }
 
     public sealed class GameRules
     {
         public const int CaptureLimit = 5;
         public const int ConcurrentGroupLimit = 3;
-        public const int DefaultSpawnPointCount = 8;
-        public const float RainStartsAt = 60f;
-        public const float RainEndsAt = 120f;
+        public const int DefaultSpawnPointCount = 9;
+        public const float RainStartsAt = 120f;
+        public const float RainEndsAt = 240f;
         public const float ExitRouteSecondsLimit = 90f;
-        private static readonly string[] VariantCodes = { "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3", "B4" };
-        private static readonly int[] RegularVariants = { 0, 1, 2, 3, 4, 5, 9 };
+        private static readonly string[] VariantCodes = { "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3", "B4", "A4" };
+        private static readonly int[] RegularVariants = { 0, 1, 2, 3, 4, 5, 9, WalkingVariant };
+        private static readonly float[] SanLossPerMinute = { 15f, 10f, 8f, 6f, 3f, 1f };
         private static readonly int[] RainVariants = { RainVariant };
         public const int RainVariant = 6;
-        public const int VariantSlotCount = 10;
+        public const int WalkingVariant = 10;
+        public const int VariantSlotCount = 11;
         public static int CurrentVariantCount => RegularVariants.Length + RainVariants.Length;
         private int[] pointVariants;
         private readonly Random random;
@@ -42,23 +47,26 @@ namespace AudioBugs.Tutorial
         private readonly List<BugState> groups = new List<BugState>();
         private readonly List<int> collected = new List<int>();
         private int spawnPointCount = DefaultSpawnPointCount;
+        private string weatherCapture;
+        private float sanAtRecycle;
         public IReadOnlyList<BugState> Groups => groups;
         public IReadOnlyList<int> Collected => collected;
         public GamePhase Phase { get; private set; } = GamePhase.Ready;
         public bool Paused { get; private set; }
         public bool StationVisited { get; private set; }
-        public bool CanRecycle => collected.Count > 0 && (Phase == GamePhase.Active || Phase == GamePhase.Return);
+        public bool CanRecycle => Phase == GamePhase.Return || (Phase == GamePhase.Active && collected.Count > 0);
         public bool LetterOpened { get; private set; }
         public float ExplorationSeconds { get; private set; }
         public float ExitRouteSeconds { get; private set; }
         public bool IsRaining { get; private set; }
         public int LetterTier => GetLetterTier(collected.Count);
-        public int San => Math.Max(0, 100 - collected.Count * 20);
+        public float SanValue { get; private set; } = 100f;
+        public int San => (int)Math.Ceiling(SanValue);
+        public bool TutorialCaptured { get; private set; }
         public static int GetLetterTier(int count)
         {
-            if (count < 1 || count > CaptureLimit) return 0;
-            if (count == 1) return 1;
-            return count <= 3 ? 2 : 3;
+            if (count < 0 || count > CaptureLimit) return 0;
+            return count <= 2 ? 1 : 2;
         }
 
         public GameRules(int? seed = null) { random = seed.HasValue ? new Random(seed.Value) : new Random(); }
@@ -66,7 +74,7 @@ namespace AudioBugs.Tutorial
         public bool Begin()
         {
             if (Phase != GamePhase.Ready) return false;
-            Phase = GamePhase.Intro;
+            Phase = GamePhase.Tutorial;
             return true;
         }
 
@@ -81,14 +89,36 @@ namespace AudioBugs.Tutorial
         public static int VariantIndex(string code) => Array.IndexOf(VariantCodes, code);
         public static bool IsCurrentVariant(int index) => index == RainVariant || Array.IndexOf(RegularVariants, index) >= 0;
 
-        public bool CompleteTutorial(int? firstPoint = null, int pointCount = DefaultSpawnPointCount,
-            int[] configuredPointVariants = null)
+        public bool SpawnTutorialTarget(int variant)
         {
-            if (Paused || Phase != GamePhase.Tutorial || pointCount < ConcurrentGroupLimit) return false;
+            if (Paused || Phase != GamePhase.Tutorial || TutorialCaptured || groups.Count != 0 || !IsCurrentVariant(variant))
+                return false;
+            groups.Add(new BugState { Id = Guid.NewGuid().ToString("N"), Point = -1, Variant = variant });
+            return true;
+        }
+
+        public string TickTutorial(float delta, string aimedId)
+        {
+            if (Paused || Phase != GamePhase.Tutorial || !IsValidDelta(delta)) return null;
+            var target = groups.Find(group => group.Id == aimedId);
+            if (target == null) return null;
+            target.Seconds = Math.Min(3f, target.Seconds + delta);
+            if (target.Progress < 1f) return null;
+            groups.Remove(target);
+            TutorialCaptured = true;
+            return target.Id;
+        }
+
+        public bool CompleteTutorial(int? firstPoint = null, int pointCount = DefaultSpawnPointCount,
+            int[] configuredPointVariants = null, bool developmentSkip = false)
+        {
+            if (Paused || Phase != GamePhase.Tutorial || (!TutorialCaptured && !developmentSkip) || pointCount < ConcurrentGroupLimit)
+                return false;
             if (configuredPointVariants != null && (configuredPointVariants.Length != pointCount
                 || configuredPointVariants.Any(index => !IsCurrentVariant(index)))) return false;
             spawnPointCount = pointCount;
             pointVariants = configuredPointVariants;
+            groups.Clear();
             Phase = GamePhase.Active;
             SpawnOne(firstPoint);
             for (int i = 1; i < ConcurrentGroupLimit; i++) SpawnOne();
@@ -112,48 +142,94 @@ namespace AudioBugs.Tutorial
             if (Paused || Phase != GamePhase.Active) return false;
             var ids = new HashSet<string>(eligibleIds);
             foreach (var group in groups)
-                if (ids.Contains(group.Id)) group.VoiceAge = 0f;
+                if (!group.Suspended && ids.Contains(group.Id)) group.VoiceAge = 0f;
             return true;
         }
 
-        // 每幀呼叫一次；目標無效時傳 null，仍更新發聲動畫。
+        // aimedId 只在按住扳機且命中有效目標時傳入。
         public string Tick(float delta, string aimedId)
         {
-            if (Paused || Phase != GamePhase.Active || delta <= 0f) return null;
-            float nextTime = ExplorationSeconds + delta;
-            bool startsRaining = ExplorationSeconds < RainStartsAt && nextTime >= RainStartsAt;
-            bool endsRaining = ExplorationSeconds < RainEndsAt && nextTime >= RainEndsAt;
-            float validDelta = delta;
-            if (endsRaining && groups.Any(group => group.Id == aimedId && group.Variant == RainVariant))
-                validDelta = RainEndsAt - ExplorationSeconds;
-            string captured = AdvanceCapture(validDelta, aimedId);
-            ExplorationSeconds = nextTime;
-            if (startsRaining && !endsRaining && Phase == GamePhase.Active) {
-                IsRaining = true;
-                SpawnOne(rain: true);
+            if (Paused || Phase != GamePhase.Active || !IsValidDelta(delta)) return null;
+            if (weatherCapture != null && weatherCapture != aimedId) {
+                var interrupted = groups.Find(group => group.Id == weatherCapture);
+                if (interrupted != null) {
+                    if (IsRaining) interrupted.Suspended = true;
+                    else groups.Remove(interrupted);
+                }
+                weatherCapture = null;
             }
-            if (endsRaining) {
-                IsRaining = false;
-                groups.RemoveAll(group => group.Variant == RainVariant);
+
+            string captured = null;
+            while (delta > 0f && Phase == GamePhase.Active) {
+                float boundary = ExplorationSeconds < RainStartsAt ? RainStartsAt
+                    : IsRaining ? RainEndsAt : float.PositiveInfinity;
+                float toWeather = boundary - ExplorationSeconds;
+                float loss = SanLossPerMinute[collected.Count] / 60f;
+                float toZero = SanValue / loss;
+                var target = groups.Find(group => group.Id == aimedId && !group.Suspended);
+                float toCapture = target == null ? float.PositiveInfinity : 3f - target.Seconds;
+                float step = Math.Min(delta, Math.Min(toWeather, Math.Min(toZero, toCapture)));
+                delta -= step;
+                ExplorationSeconds = step >= toWeather ? boundary : ExplorationSeconds + step;
+                SanValue = Math.Max(0f, SanValue - step * loss);
+                if (target != null) target.Seconds = Math.Min(3f, target.Seconds + step);
+                foreach (var group in groups)
+                    if (!group.Suspended && group.VoiceAge >= 0f) group.VoiceAge += step;
+
+                if (step >= toZero || SanValue <= 0f) {
+                    SanValue = 0f;
+                    BeginReturn();
+                    break;
+                }
+                if (step >= toWeather) ChangeWeather(boundary == RainStartsAt, target);
+                if (target != null && step >= toCapture) {
+                    captured = target.Id;
+                    groups.Remove(target);
+                    if (weatherCapture == captured) weatherCapture = null;
+                    collected.Add(target.Variant);
+                    if (collected.Count >= CaptureLimit) BeginReturn();
+                    else RefillRegularGroups();
+                }
             }
             return captured;
         }
 
-        private string AdvanceCapture(float delta, string aimedId)
+        private static bool IsValidDelta(float delta) => delta > 0f && !float.IsNaN(delta) && !float.IsInfinity(delta);
+
+        private void ChangeWeather(bool raining, BugState target)
         {
-            if (delta <= 0f) return null;
+            IsRaining = raining;
+            weatherCapture = null;
+            if (raining) {
+                foreach (var group in groups) {
+                    group.Suspended = group != target || group.Seconds <= 0f;
+                    if (!group.Suspended) weatherCapture = group.Id;
+                }
+                SpawnOne(rain: true);
+                return;
+            }
+
             foreach (var group in groups)
-                if (group.VoiceAge >= 0f) group.VoiceAge += delta;
-            var target = groups.Find(x => x.Id == aimedId);
-            if (target == null) return null;
-            target.Seconds = Math.Min(3f, target.Seconds + delta);
-            if (target.Progress < 1f) return null;
-            // 先移除，舊 Id 再次送進來也不會重複結算。
-            groups.Remove(target);
-            collected.Add(target.Variant);
-            if (San == 0) Phase = GamePhase.Return;
-            else SpawnOne();
-            return target.Id;
+                group.Suspended = false;
+            if (target != null && target.Variant == RainVariant && target.Seconds > 0f)
+                weatherCapture = target.Id;
+            groups.RemoveAll(group => group.Variant == RainVariant && group.Id != weatherCapture);
+            RefillRegularGroups();
+        }
+
+        private void BeginReturn()
+        {
+            Phase = GamePhase.Return;
+            IsRaining = false;
+            weatherCapture = null;
+            foreach (var group in groups) group.Suspended = true;
+        }
+
+        private void RefillRegularGroups()
+        {
+            if (IsRaining) return;
+            int count = groups.Count(group => group.Variant != RainVariant);
+            for (int i = count; i < ConcurrentGroupLimit; i++) SpawnOne();
         }
 
         private void SpawnOne(int? preferredPoint = null, bool rain = false)
@@ -191,6 +267,9 @@ namespace AudioBugs.Tutorial
             if (Paused || !CanRecycle || !StationVisited || !validTracking || !insideCircle)
                 return false;
             Phase = GamePhase.Recycling;
+            sanAtRecycle = SanValue;
+            IsRaining = false;
+            weatherCapture = null;
             // 收集清單保留供成果使用；場內剩餘群落在回收結算時退場。
             groups.Clear();
             StationVisited = false;
@@ -200,6 +279,7 @@ namespace AudioBugs.Tutorial
         public bool CompleteRepair()
         {
             if (Paused || Phase != GamePhase.Recycling) return false;
+            SanValue = 100f;
             ExitRouteSeconds = 0f;
             Phase = GamePhase.ExitRoute;
             return true;
@@ -212,16 +292,23 @@ namespace AudioBugs.Tutorial
             if (insideExit) return ArriveAtExit(true);
             ExitRouteSeconds = Math.Min(ExitRouteSecondsLimit, ExitRouteSeconds + delta);
             if (ExitRouteSeconds < ExitRouteSecondsLimit) return false;
-            // 已回收並看完修復；逛滿上限時原地淡黑，不搬動角色或重新結算。
-            Phase = GamePhase.EndingVideo;
+            Phase = GamePhase.AutoReturn;
             return true;
         }
 
         public bool ArriveAtExit(bool insideExit)
         {
-            if (Paused || Phase != GamePhase.ExitRoute || !insideExit) return false;
+            if (Paused || (Phase != GamePhase.ExitRoute && Phase != GamePhase.AutoReturn) || !insideExit)
+                return false;
             Phase = GamePhase.EndingVideo;
             return true;
+        }
+
+        public void UpdateRepairProgress(float progress)
+        {
+            if (Paused || Phase != GamePhase.Recycling || float.IsNaN(progress)) return;
+            float value = sanAtRecycle + (100f - sanAtRecycle) * Math.Max(0f, Math.Min(1f, progress));
+            SanValue = Math.Max(SanValue, value);
         }
 
         public bool CompleteEndingVideo()

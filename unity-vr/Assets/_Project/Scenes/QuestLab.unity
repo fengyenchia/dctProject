@@ -528,6 +528,7 @@ MonoBehaviour:
   stationZone: {fileID: 0}
   exitAnchor: {fileID: 0}
   trackingOrigin: {fileID: 470154423}
+  xrLocomotionRoot: {fileID: 470154424}
   xrMoveProvider: {fileID: 659081110}
   rainEffects: {fileID: 0}
   onRainStarted:
@@ -539,6 +540,19 @@ MonoBehaviour:
   trackedHead: {fileID: 1204327593}
   trackedAim: {fileID: 1829180504}
   trackedTip: {fileID: 2038959344}
+  captureTrigger:
+    m_UseReference: 1
+    m_Action:
+      m_Name: Capture
+      m_Type: 1
+      m_ExpectedControlType: Button
+      m_Id:
+      m_Processors:
+      m_Interactions:
+      m_SingletonActionBindings: []
+      m_Flags: 0
+    m_Reference: {fileID: 83097790271614945, guid: c348712bda248c246b8c49b3db54643f, type: 3}
+  catcherVisual: {fileID: 1359474888}
   uiBusy: 0
   poseValid: 0
   calibrationValid: 0
