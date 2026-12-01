@@ -4,7 +4,7 @@ import type { Result } from '@/lib/api/results/types';
 // 僅由開發模式的資料層使用；每張卡片各有自己的成果，正式站不回退至樣本。
 export function demoResults(): Result[] {
   const occurrences = new Map<number, number>();
-  return [5, 3, 1].map(count => {
+  return [5, 3, 1, 0].map(count => {
     const variants = demo.payload.variants.slice(0, count);
     const occurrence = (occurrences.get(count) ?? 0) + 1;
     occurrences.set(count, occurrence);
@@ -15,7 +15,7 @@ export function demoResults(): Result[] {
       result_id: `${demo.payload.result_id}_${count}${suffix}`,
       token: `${count === 5 ? demo.payload.token : `${demo.payload.token}_${count}`}${suffix}`,
       capture_count: count,
-      san: 100 - count * 20,
+      san: 100,
       variants,
       melody: { ...demo.payload.melody, stem_ids: variants.map(item => item.stem_id) },
     };

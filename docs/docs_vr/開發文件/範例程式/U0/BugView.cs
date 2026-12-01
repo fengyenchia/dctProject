@@ -59,7 +59,7 @@ namespace AudioBugs.Tutorial
             }
             audioPaused = paused;
             captureGain = state.Gain;
-            targetGain = outsideRoom ? outsideRoomGain : 1f;
+            targetGain = state.Suspended ? 0f : outsideRoom ? outsideRoomGain : 1f;
             muffled = wallBetween;
             if (paused) source.Pause(); else source.UnPause();
         }

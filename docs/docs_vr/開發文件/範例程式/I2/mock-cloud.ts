@@ -25,10 +25,10 @@ createServer(async (request, response) => {
     for await (const chunk of request) { raw += chunk.toString(); if (Buffer.byteLength(raw) > 65536) throw new Error('body_too_large'); }
     const e = JSON.parse(raw); const p = e?.payload;
     if (e?.schema_version !== 1 || typeof e.session_id !== 'string' || typeof p?.result_id !== 'string'
-      || !/^[a-f0-9]{64}$/.test(p?.token) || !Number.isInteger(p.capture_count) || p.capture_count < 1 || p.capture_count > 5
-      || p.san !== 100 - 20 * p.capture_count || p.recycled !== true
+      || !/^[a-f0-9]{64}$/.test(p?.token) || !Number.isInteger(p.capture_count) || p.capture_count < 0 || p.capture_count > 5
+      || (p.san !== 100 && (p.capture_count === 0 || p.san !== 100 - 20 * p.capture_count)) || p.recycled !== true
       || !Array.isArray(p.variants) || p.variants.length !== p.capture_count
-      || p.variants.some((v: { variant_id?: string } | null) => !v || !/^(?:[ABC][123]|B4)$/.test(v.variant_id ?? ''))
+      || p.variants.some((v: { variant_id?: string } | null) => !v || !/^(?:[AB][1-4]|C[1-3])$/.test(v.variant_id ?? ''))
       || new Set(p.variants.map((v: { variant_id: string }) => v.variant_id)).size !== p.capture_count) {
       reply(400, { error: 'invalid_result' }); return;
     }

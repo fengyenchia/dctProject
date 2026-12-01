@@ -19,7 +19,7 @@ function lines(text: string, length = 23): string[] {
 export async function renderTicket(payload: TicketResult, dataDir: string, resultsBase: string, requireArt = false): Promise<TicketFiles> {
   const count = payload.variants.length;
   if (!/^[a-f0-9]{64}$/.test(payload.token) || !/^[\w-]+$/.test(payload.asset_version)
-    || count < 1 || count > 5 || new Set(payload.variants.map(x => x.variant_id)).size !== count)
+    || count > 5 || new Set(payload.variants.map(x => x.variant_id)).size !== count)
     throw new Error('Invalid ticket result');
   const url = new URL(resultsBase.replace(/\/$/, '') + '/' + payload.token);
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
@@ -29,7 +29,7 @@ export async function renderTicket(payload: TicketResult, dataDir: string, resul
   const qr = await QRCode.toDataURL(url.href, { errorCorrectionLevel: 'M', margin: 4, width: 320 });
   let placeholder = false;
   const icons = payload.variants.map((v, i) => {
-    if (!/^(?:[ABC][123]|B4)$/.test(v.variant_id) || !/^[\w-]+$/.test(v.image_id)) throw new Error('Invalid image id');
+    if (!/^(?:[AB][1-4]|C[1-3])$/.test(v.variant_id) || !/^[\w-]+$/.test(v.image_id)) throw new Error('Invalid image id');
     const file = resolve('assets', payload.asset_version, 'ticket', v.image_id + '.png');
     const rowCount = i < 3 ? Math.min(count, 3) : count - 3;
     const x = 288 + ((i % 3) - (rowCount - 1) / 2) * 182;
@@ -59,6 +59,7 @@ export async function renderTicket(payload: TicketResult, dataDir: string, resul
     <text x="288" y="110" text-anchor="middle" font-size="22">本場收集 ${count} 個變體</text>
     <path d="M24 132H552 M24 490H552 M24 950H552" stroke="black" stroke-width="2" stroke-dasharray="8 7"/>
     ${icons}<text x="288" y="530" text-anchor="middle" font-size="26">聲音清單</text>${list}
+    ${count === 0 ? '<text x="288" y="595" text-anchor="middle" font-size="22">本場未收集音虫</text>' : ''}
     <image x="128" y="975" width="320" height="320" href="${qr}"/>
     <text x="288" y="1325" text-anchor="middle" font-size="22">掃碼查看本場成果</text>
     <text x="288" y="1362" text-anchor="middle" font-size="16">${placeholder ? 'PROTOTYPE ART／測試圖樣' : '聲音收藏票'}</text>

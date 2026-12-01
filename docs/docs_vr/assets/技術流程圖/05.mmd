@@ -1,5 +1,5 @@
 flowchart TD
-  snapshot["Unity 固定成果／result_id／token／配方／本場變體不重複"]
+  snapshot["Unity 固定本場成果／實收 0～5 群／SAN 100／result_id／token"]
   unityStore["Unity 執行端原子暫存／固定成果＋待交付紀錄"]
   localOk{"執行端暫存成功？"}
   localRetry["保留本場／重試保存／不正常重置"]
@@ -14,9 +14,9 @@ flowchart TD
   cloud["Neon：收藏成果／Vercel：圖鑑／感謝信／個人頁無聲音"]
   queue["保留電腦 outbox／復線後重試"]
   phone["掃紙票 QR／離場重開／直達本場個人成果頁"]
-  web["個人頁 ⇄ 卡片總覽／圖鑑與感謝信，無聲音／未就緒則提示重試"]
+  web["個人頁 ⇄ 卡片總覽／九格圖鑑與感謝信"]
   reset["保存＋結尾＋交票完成／重置遊戲，保留成果"]
-  ticketImage["Gateway 保存收藏票票面／本場變體組合圖＋清單／同一成果 QR"]
+  ticketImage["聲音收藏票／本場 QR／0 群也生成票面"]
   ticketUsb["Windows 列印佇列 → USB／感熱印表機送紙／裁切"]
   ticketOk{"出紙是否正常？／設備回報／人員確認"}
   ticketTake["出口交付聲音收藏票／每場一張／含成果 QR"]
