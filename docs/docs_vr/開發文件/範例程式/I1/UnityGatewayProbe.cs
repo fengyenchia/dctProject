@@ -45,7 +45,8 @@ namespace AudioBugs.Tutorial
                     var recovered = JsonUtility.FromJson<Envelope>(File.ReadAllText(candidates[0]));
                     if (recovered?.payload?.variants == null || GameRules.GetLetterTier(recovered.payload.capture_count) == 0
                         || recovered.payload.capture_count != recovered.payload.variants.Length
-                        || recovered.payload.san != 100 - recovered.payload.capture_count * 20
+                        || (recovered.payload.san != 100 && (recovered.payload.capture_count == 0
+                            || recovered.payload.san != 100 - recovered.payload.capture_count * 20))
                         || !recovered.payload.recycled || string.IsNullOrEmpty(recovered.session_id)
                         || string.IsNullOrEmpty(recovered.payload.result_id) || recovered.payload.token?.Length != 64) throw new InvalidDataException("Invalid pending result");
                     var variants = recovered.payload.variants.Select(item => {
@@ -144,7 +145,7 @@ namespace AudioBugs.Tutorial
             if (commandReceipts.TryGetValue(command.command_id, out var prior)) { try { await Send(prior); } catch { connected = false; } return; }
             bool accepted = false; string reason = "invalid phase or unavailable input"; System.Action afterAck = null;
             switch (command.command) {
-                case "SESSION_START": if (lab.Rules.Phase == GamePhase.Ready && lab.CanInteract && lab.calibrationValid) { lab.BeginSession(); accepted = lab.Rules.Phase == GamePhase.Intro; } break;
+                case "SESSION_START": if (lab.Rules.Phase == GamePhase.Ready && lab.CanInteract && lab.calibrationValid) { lab.BeginSession(); accepted = lab.Rules.Phase == GamePhase.Tutorial; } break;
                 case "PAUSE": lab.SetPaused(true); accepted = true; break;
                 case "RESUME": lab.SetPaused(false); accepted = !lab.Rules.Paused; break;
                 case "CALIBRATE": lab.onCalibrationRequested.Invoke(); accepted = lab.calibrationValid && lab.poseValid; break;

@@ -38,7 +38,7 @@ namespace AudioBugs.Tutorial
                 }
                 if (repairParticles != null) {
                     repairParticles.Play(true);
-                    repairParticles.Emit(lab.Rules.Collected.Count * Mathf.Max(0, particlesPerCapture));
+                    repairParticles.Emit(Mathf.Max(1, lab.Rules.Collected.Count) * Mathf.Max(0, particlesPerCapture));
                 }
             }
             if (!started) return;
@@ -47,8 +47,12 @@ namespace AudioBugs.Tutorial
                 if (!lab.CanInteract && repairParticles.isPlaying) repairParticles.Pause(true);
                 else if (lab.CanInteract && repairParticles.isPaused) repairParticles.Play(true);
             }
-            if (animator == null && lab.CanInteract) {
+            if (animator != null && lab.CanInteract) {
+                var state = animator.GetCurrentAnimatorStateInfo(0);
+                if (state.IsName("Repair")) lab.UpdateRepairProgress(state.normalizedTime);
+            } else if (animator == null && lab.CanInteract) {
                 elapsed += Time.deltaTime;
+                lab.UpdateRepairProgress(elapsed / particleOnlySeconds);
                 if (elapsed >= particleOnlySeconds) FinishRepair();
             }
         }

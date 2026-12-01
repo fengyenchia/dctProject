@@ -1,22 +1,22 @@
 flowchart TD
-  returning["有收藏即可前往回收／SAN 0 停止捕捉及補群"]
+  returning["1～4 群可提前回收／5 群或 SAN 0 返站"]
   near["搖桿走到城市右端／前端靠近回收站感應區"]
   zone["檢查虛擬站體距離／捕捉器前端進感應區"]
-  valid{"有收藏／追蹤有效／實際身體仍在圈內？"}
+  valid{"具資格／追蹤有效／實際身體仍在圈內？"}
   deny["不開放授權／顯示到站提示"]
   auth["記錄 station_visited／可移開，資格保留"]
-  screen["顯示「確認回收」／SAN 顯示當前值"]
+  screen["左手介面顯示確認／左上 HUD 保留 SAN"]
   click["左手選取回收確認／送出後顯示處理中"]
   request["RECYCLE_REQUEST／Unity 檢查"]
-  check{"已有收藏且到站／追蹤有效／尚未結算？"}
+  check{"具資格且已到站／追蹤有效／尚未結算？"}
   reject["拒絕結算／回傳原因／重送不重複回收"]
-  commit["已回收／固定收藏清單／剩餘群落與聲源退場"]
+  commit["交回捕捉器／固定實收，餘群退場"]
   convert["能量轉成金色光球／粒子量依實收"]
-  repair["城市材質修復／角色可移動觀看"]
+  repair["城市修復及 SAN 回到 100／含 0 群，仍能移動"]
   result["固定成果快照／接圖 05 保存與交付"]
-  exit["修復後前往右端結尾區／進入定點觸發結尾"]
-  video["定點觸發／Unity 畫面淡黑"]
-  letter["左手開信／播放美術影格／播完顯示對應正文"]
+  exit["語音提示返起點／90 秒逾時慢慢帶回"]
+  video["抵達起點才觸發／淡黑／播放 VR 結尾"]
+  letter["左手開信／0～2／3～5 兩版"]
   returning --> near
   near --> zone
   zone --> valid

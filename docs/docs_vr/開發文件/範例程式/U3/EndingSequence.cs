@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace AudioBugs.Tutorial
 {
@@ -14,23 +15,35 @@ namespace AudioBugs.Tutorial
         public Button finishButton;
         public TMP_Text body;
         public Animator letterAnimator;
+        public VideoPlayer endingVideo;
+        public GameObject videoPanel;
+        public VideoClip endingLow, endingHigh;
         [Min(.1f)] public float fadeSeconds = 1f;
-        [TextArea] public string letterOne = "你帶回了第一份聲音。謝謝你為城市修復出力。";
-        [TextArea] public string letterTwo = "幾處街角已開始恢復。謝謝你帶回這些聲音。";
-        [TextArea] public string letterThree = "這些聲音讓更多街角得以修復。謝謝你一路探索。";
+        [TextArea] public string letterLow = "謝謝你走進這座城市，聽見街道上的聲音。";
+        [TextArea] public string letterHigh = "這些聲音讓更多街角得以修復。謝謝你一路探索。";
 
         private GamePhase previousPhase = GamePhase.Ready;
         private bool opening;
         private bool bodyShown;
+        private bool preparingVideo, videoFinished;
 
         private void OnEnable()
         {
             if (lab != null) lab.EndingPresenter = this;
+            if (endingVideo != null) {
+                endingVideo.loopPointReached += FinishVideo;
+                endingVideo.errorReceived += VideoError;
+            }
         }
 
         private void OnDisable()
         {
             if (lab != null && lab.EndingPresenter == this) lab.EndingPresenter = null;
+            if (endingVideo != null) {
+                endingVideo.loopPointReached -= FinishVideo;
+                endingVideo.errorReceived -= VideoError;
+                endingVideo.Stop();
+            }
         }
 
         private void Start()
@@ -41,6 +54,11 @@ namespace AudioBugs.Tutorial
             letterPanel.SetActive(false);
             if (exitGuide != null) exitGuide.SetActive(false);
             if (letterAnimator != null) letterAnimator.enabled = false;
+            if (endingVideo != null) {
+                endingVideo.playOnAwake = false;
+                endingVideo.isLooping = false;
+            }
+            if (videoPanel != null) videoPanel.SetActive(false);
         }
 
         private void Update()
@@ -50,15 +68,15 @@ namespace AudioBugs.Tutorial
                 previousPhase = phase;
                 opening = false;
                 bodyShown = false;
+                preparingVideo = videoFinished = false;
+                if (endingVideo != null) endingVideo.Stop();
+                if (videoPanel != null) videoPanel.SetActive(false);
                 if (letterAnimator != null) letterAnimator.enabled = false;
                 letterPanel.SetActive(phase == GamePhase.ThankYou);
-                if (exitGuide != null) exitGuide.SetActive(phase == GamePhase.ExitRoute);
+                if (exitGuide != null) exitGuide.SetActive(phase == GamePhase.ExitRoute || phase == GamePhase.AutoReturn);
             }
             if (phase == GamePhase.EndingVideo) {
-                if (lab.CanInteract) {
-                    blackout.alpha = Mathf.MoveTowards(blackout.alpha, 1f, Time.deltaTime / fadeSeconds);
-                    if (blackout.alpha >= 1f) lab.CompleteEndingVideo();
-                }
+                UpdateVideo();
                 return;
             }
             blackout.alpha = phase == GamePhase.ThankYou || phase == GamePhase.Ending ? 1f : 0f;
@@ -70,6 +88,33 @@ namespace AudioBugs.Tutorial
             finishButton.gameObject.SetActive(bodyShown);
             finishButton.interactable = lab.CanInteract;
             body.gameObject.SetActive(bodyShown);
+        }
+
+        private void UpdateVideo()
+        {
+            if (!lab.CanInteract) {
+                if (endingVideo != null && endingVideo.isPlaying) endingVideo.Pause();
+                return;
+            }
+            blackout.alpha = Mathf.MoveTowards(blackout.alpha, 1f, Time.deltaTime / fadeSeconds);
+            if (blackout.alpha < 1f) return;
+            var clip = lab.Rules.LetterTier == 2 && endingHigh != null ? endingHigh : endingLow;
+            if (endingVideo == null || clip == null || videoFinished) { lab.CompleteEndingVideo(); return; }
+            if (!preparingVideo) {
+                preparingVideo = true;
+                endingVideo.clip = clip;
+                endingVideo.Prepare();
+            } else if (endingVideo.isPrepared && !endingVideo.isPlaying) {
+                if (videoPanel != null) videoPanel.SetActive(true);
+                endingVideo.Play();
+            }
+        }
+
+        private void FinishVideo(VideoPlayer player) => videoFinished = true;
+        private void VideoError(VideoPlayer player, string error)
+        {
+            Debug.LogError("Ending video: " + error, this);
+            videoFinished = true;
         }
 
         public void OpenLetter()
@@ -95,7 +140,7 @@ namespace AudioBugs.Tutorial
             if (lab.Rules.Phase != GamePhase.ThankYou || !lab.Rules.LetterOpened) return;
             opening = false;
             bodyShown = true;
-            body.text = lab.Rules.LetterTier == 1 ? letterOne : lab.Rules.LetterTier == 2 ? letterTwo : letterThree;
+            body.text = lab.Rules.LetterTier == 1 ? letterLow : letterHigh;
         }
 
         public void FinishLetter()

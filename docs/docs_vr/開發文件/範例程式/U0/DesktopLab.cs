@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.AI;
+using Unity.AI.Navigation;
 using UnityEngine.InputSystem;
 using UnityEngine.Events;
 
 namespace AudioBugs.Tutorial
 {
+
     // 桌面教學入口；OnGUI、V 鍵及樣本音色不作為正式觀眾介面。
+    [DefaultExecutionOrder(-300)]
     public sealed class DesktopLab : MonoBehaviour
     {
         private const int LabRoomPoint = 2;
@@ -24,6 +28,7 @@ namespace AudioBugs.Tutorial
         public Collider stationZone;
         public Transform exitAnchor;
         public Transform trackingOrigin;
+        public Transform xrLocomotionRoot;
         public Behaviour xrMoveProvider;
         public GameObject rainEffects;
         public UnityEvent onRainStarted = new UnityEvent();
@@ -33,6 +38,14 @@ namespace AudioBugs.Tutorial
         public Transform trackedHead;
         public Transform trackedAim;
         public Transform trackedTip;
+        public InputActionProperty captureTrigger;
+        public Transform tutorialPoint;
+        public Transform[] outdoorAngelPath = new Transform[0];
+        public Transform[] rayPath = new Transform[0];
+        [Min(.1f)] public float outdoorAngelSpeed = .65f;
+        [Min(.1f)] public float raySpeed = .7f;
+        [Min(.1f)] public float autoReturnSpeed = .6f;
+        public GameObject catcherVisual;
         public bool uiBusy;
         public bool poseValid = true;
         public bool calibrationValid = true;
@@ -41,6 +54,7 @@ namespace AudioBugs.Tutorial
         public VariantCatalog catalog;
         public UnityEvent onCalibrationRequested = new UnityEvent();
         public UnityEvent onResetRequested = new UnityEvent();
+        public UnityEvent onSessionReset = new UnityEvent();
         public bool ticketHandoffReady;
         public UnityEvent onCaptured = new UnityEvent();
         [Min(.02f)] public float maskDiameter = .25f;
@@ -60,17 +74,28 @@ namespace AudioBugs.Tutorial
         private BoxCollider labRoom;
         private GameObject capturePreview;
         private float capturePreviewRemaining;
-        private float yaw, pitch, phaseSeconds;
+        private float yaw, pitch;
         private bool desktopCursorCaptured;
+        private Vector3[] returnCorners;
+        private int nextCorner;
+        private Vector3 returnPosition;
+        private float returnRetryDelay;
+        private bool ownsCaptureAction;
+        private static readonly Vector3[] LabAngelPath = { new(-1f, 1.3f, 2.5f), new(-1f, 1.3f, 10f) };
+        private static readonly Vector3[] LabRayPath = {
+            new(0f, 3f, 10f), new(1.6f, 3.2f, 11f), new(0f, 3.1f, 12.5f), new(-1.4f, 3f, 11f)
+        };
+        private Vector3 TutorialPosition => tutorialPoint == null ? ExitPosition + new Vector3(0, 1.3f, 3f) : tutorialPoint.position;
         private readonly Vector3 station = new Vector3(0f, .9f, 14f);
         public GameRules Rules => rules;
         public string CurrentTargetId { get; private set; }
         public BugState CurrentTarget => rules.Groups.FirstOrDefault(g => g.Id == CurrentTargetId);
+        public Vector3 PlayerHeadPosition => Head.position;
         public bool CanInteract => !rules.Paused && poseValid && Inside;
         internal Behaviour EndingPresenter { get; set; }
         private Vector3 StationPosition => stationAnchor == null ? station : stationAnchor.position;
         private Vector3 ExitPosition => exitAnchor == null
-            ? new Vector3(station.x + 2f, 0f, station.z) : exitAnchor.position;
+            ? Vector3.zero : exitAnchor.position;
 
         private void Start()
         {
@@ -85,12 +110,12 @@ namespace AudioBugs.Tutorial
                 go.tag = "MainCamera";
             }
             if (!useExternalPose) {
-                labCamera.transform.SetPositionAndRotation(new Vector3(0, 1.6f, 0), Quaternion.identity);
+                labCamera.transform.SetPositionAndRotation(ExitPosition + Vector3.up * 1.6f, Quaternion.identity);
                 if (FindFirstObjectByType<AudioListener>() == null) labCamera.gameObject.AddComponent<AudioListener>();
             }
-            if (spawnPoints.Length != 0 && (spawnPoints.Length < 6 || spawnPoints.Any(p => p == null)
+            if (spawnPoints.Length != 0 && (spawnPoints.Length < GameRules.ConcurrentGroupLimit || spawnPoints.Any(p => p == null)
                 || spawnPoints.Select(p => p.position).Distinct().Count() != spawnPoints.Length)) {
-                Debug.LogError("Spawn Points must be empty or contain at least six assigned transforms at distinct positions."); enabled = false; return;
+                Debug.LogError("Spawn Points must be empty or contain assigned transforms at distinct positions."); enabled = false; return;
             }
             if (spawnRooms.Length != 0 && spawnRooms.Length != spawnPoints.Length) {
                 Debug.LogError("Spawn Rooms must be empty or match the number of custom Spawn Points."); enabled = false; return;
@@ -100,11 +125,11 @@ namespace AudioBugs.Tutorial
                 if (fixedPointVariants.Length != spawnPoints.Length
                     || fixedPointVariants.Any(index => !GameRules.IsCurrentVariant(index))
                     || fixedPointVariants.Distinct().Count() != GameRules.CurrentVariantCount) {
-                    Debug.LogError("Spawn Variant Codes must match custom Spawn Points and include A1–A3, B1–B4 and C1.");
+                    Debug.LogError("Spawn Variant Codes must match Spawn Points and include A1–A4, B1–B4 and C1.");
                     enabled = false; return;
                 }
             }
-            if (createLabGeometry) MakeSolid("LabFloor", new Vector3(0, -.1f, 7f), new Vector3(10, .2f, 17));
+            if (createLabGeometry) MakeSolid("LabFloor", new Vector3(0, -.1f, 7f), new Vector3(10, .2f, 19));
             for (int i = 0; i < points.Length; i++) {
                 float side = i % 2 == 0 ? -1f : 1f;
                 float depth = i == 7 ? 1f : 2.5f + i * 1.7f;
@@ -114,8 +139,22 @@ namespace AudioBugs.Tutorial
                 }
             }
             if (spawnPoints.Length != 0) points = spawnPoints.Select(p => p.position).ToArray();
+            else {
+                fixedPointVariants = new[] { GameRules.WalkingVariant, 9, 0, 1, 3, 2, 4, 5, GameRules.RainVariant };
+                points[0] = LabAngelPath[0];
+                points[8] = LabRayPath[0];
+            }
             if (createLabGeometry && spawnPoints.Length == 0) labRoom = CreateLabRoom();
             if (stationAnchor == null) MakeSolid("LabStation", station, new Vector3(.6f, .5f, .3f));
+            if (createLabGeometry && FindFirstObjectByType<NavMeshSurface>() == null) {
+                var surface = gameObject.AddComponent<NavMeshSurface>();
+                surface.collectObjects = CollectObjects.Volume;
+                surface.center = transform.InverseTransformPoint(new Vector3(0, .5f, 7f));
+                surface.size = new Vector3(11f, 7f, 21f);
+                surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+                Physics.SyncTransforms();
+                surface.BuildNavMesh();
+            }
             if (createLabGeometry) {
                 exitMarker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 exitMarker.name = "LabExit";
@@ -140,6 +179,15 @@ namespace AudioBugs.Tutorial
             if (rainEffects != null) rainEffects.SetActive(false);
         }
 
+        private void OnEnable()
+        {
+            var action = captureTrigger.action;
+            if (action != null && !action.enabled) {
+                action.Enable();
+                ownsCaptureAction = true;
+            }
+        }
+
         private Transform Head => useExternalPose ? trackedHead : labCamera.transform;
         // 桌面射線與畫面中心一致；虛擬到站前端使用另一個位置，不能混作瞄準原點。
         private Vector3 AimPosition => useExternalPose ? trackedAim.position : Head.position;
@@ -159,62 +207,123 @@ namespace AudioBugs.Tutorial
             physicalCentre = centre;
         }
 
-        public bool CanMove => CanInteract && !uiBusy && (rules.Phase == GamePhase.Active ||
+        public bool CanMove => CanInteract && calibrationValid && !uiBusy && (rules.Phase == GamePhase.Tutorial ||
+            rules.Phase == GamePhase.Active ||
             rules.Phase == GamePhase.Return || rules.Phase == GamePhase.Recycling || rules.Phase == GamePhase.ExitRoute);
+
+        private bool CaptureHeld => useExternalPose
+            ? captureTrigger.action != null && captureTrigger.action.ReadValue<float>() >= .5f
+            : desktopCursorCaptured && Mouse.current != null && Mouse.current.leftButton.isPressed;
 
         private void Update()
         {
-            if (xrMoveProvider != null) xrMoveProvider.enabled = useExternalPose && CanMove;
-            if (useExternalPose && (trackedHead == null || trackedAim == null)) return;
-            if (!useExternalPose) UpdateDesktopLook();
-            UpdateDeveloperControls(Keyboard.current);
-            if (!CanInteract) { CurrentTargetId = null; mask.SetActive(false); SyncViews(); return; }
-            if (capturePreview != null) {
-                capturePreviewRemaining -= Time.deltaTime;
-                if (capturePreviewRemaining <= 0f) ClearCapturePreview();
-            }
-            if (!useExternalPose && CanMove && Keyboard.current != null) MoveDesktop(Keyboard.current);
-            if (automaticDemos && (rules.Phase == GamePhase.Intro || rules.Phase == GamePhase.Tutorial)) {
-                phaseSeconds += Time.deltaTime;
-                if (rules.Phase == GamePhase.Intro && phaseSeconds >= 15f) { rules.CompleteIntro(); phaseSeconds = 0f; }
-                else if (rules.Phase == GamePhase.Tutorial && phaseSeconds >= 16f) { CompleteTutorial(); phaseSeconds = 0f; }
-            }
-            SyncViews();
-            if (rules.Phase == GamePhase.Active) {
-                if (enableVoiceRevealPreview && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
-                    TriggerVoiceForDevelopment();
-                CurrentTargetId = FindTargetAndMoveMask();
-                bool wasRaining = rules.IsRaining;
-                string captured = rules.Tick(Time.deltaTime, CurrentTargetId);
-                if (wasRaining != rules.IsRaining) {
-                    if (rainEffects != null) rainEffects.SetActive(rules.IsRaining);
-                    if (rules.IsRaining) onRainStarted.Invoke();
-                    if (!rules.Groups.Any(group => group.Id == CurrentTargetId)) CurrentTargetId = null;
+            try {
+                if (useExternalPose && (trackedHead == null || trackedAim == null)) return;
+                if (!useExternalPose) UpdateDesktopLook();
+                UpdateDeveloperControls(Keyboard.current);
+                if (!CanInteract) { CurrentTargetId = null; mask.SetActive(false); SyncViews(); return; }
+                if (capturePreview != null) {
+                    capturePreviewRemaining -= Time.deltaTime;
+                    if (capturePreviewRemaining <= 0f) ClearCapturePreview();
                 }
-                if (captured != null) {
-                    ShowCapturePreview(captured);
-                    CurrentTargetId = null;
-                    Debug.Log("CAPTURE_RESULT " + captured + " SAN=" + rules.San);
-                    onCaptured.Invoke();
+                if (!useExternalPose && CanMove && Keyboard.current != null) MoveDesktop(Keyboard.current);
+                foreach (var group in rules.Groups) {
+                    group.Scanned = false;
+                    if (!group.Suspended && rules.Phase == GamePhase.Active) group.MotionSeconds += Time.deltaTime;
                 }
                 SyncViews();
-            } else { CurrentTargetId = null; mask.SetActive(false); }
-            if (rules.CanRecycle) {
-                float headDistance = Vector2.Distance(new Vector2(Head.position.x, Head.position.z), new Vector2(StationPosition.x, StationPosition.z));
-                var tip = trackedTip != null ? trackedTip.position : useExternalPose
-                    ? AimPosition + AimForward * .55f : Head.position + Vector3.down * .55f + Head.forward * .55f;
-                bool tipInside = stationZone == null ? Vector3.Distance(tip, StationPosition) <= .4f
-                    : Vector3.Distance(stationZone.ClosestPoint(tip), tip) <= .001f;
-                rules.AuthorizeStation(poseValid, Inside, headDistance <= 1.1f, tipInside);
-            }
-            if (rules.Phase == GamePhase.ExitRoute) {
-                var offset = Head.position - ExitPosition;
-                if (rules.ArriveAtExit(new Vector2(offset.x, offset.z).magnitude <= .75f)) {
+                if (rules.Phase == GamePhase.Active || rules.Phase == GamePhase.Tutorial) {
+                    bool tutorial = rules.Phase == GamePhase.Tutorial;
+                    if (!tutorial && enableVoiceRevealPreview && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
+                        TriggerVoiceForDevelopment();
+                    CurrentTargetId = FindTargetAndMoveMask();
+                    bool wasRaining = rules.IsRaining;
+                    string heldTarget = CaptureHeld ? CurrentTargetId : null;
+                    string captured = tutorial ? rules.TickTutorial(Time.deltaTime, heldTarget) : rules.Tick(Time.deltaTime, heldTarget);
+                    if (wasRaining != rules.IsRaining) {
+                        if (rainEffects != null) rainEffects.SetActive(rules.IsRaining);
+                        if (rules.IsRaining) onRainStarted.Invoke();
+                    }
+                    if (!rules.Groups.Any(group => group.Id == CurrentTargetId && !group.Suspended)) CurrentTargetId = null;
+                    if (captured != null) {
+                        ShowCapturePreview(captured);
+                        CurrentTargetId = null;
+                        if (tutorial) {
+                            if (automaticDemos) CompleteTutorial();
+                        } else {
+                            Debug.Log("CAPTURE_RESULT " + captured + " SAN=" + rules.San);
+                            onCaptured.Invoke();
+                        }
+                    }
+                    SyncViews();
+                } else { CurrentTargetId = null; mask.SetActive(false); }
+                if (rules.CanRecycle) {
+                    float headDistance = Vector2.Distance(new Vector2(Head.position.x, Head.position.z), new Vector2(StationPosition.x, StationPosition.z));
+                    var tip = trackedTip != null ? trackedTip.position : useExternalPose
+                        ? AimPosition + AimForward * .55f : Head.position + Vector3.down * .55f + Head.forward * .55f;
+                    bool tipInside = stationZone == null ? Vector3.Distance(tip, StationPosition) <= .4f
+                        : Vector3.Distance(stationZone.ClosestPoint(tip), tip) <= .001f;
+                    rules.AuthorizeStation(poseValid, Inside, headDistance <= 1.1f, tipInside);
+                }
+                if (rules.Phase == GamePhase.ExitRoute) rules.TickExitRoute(Time.deltaTime, AtExit());
+                else if (rules.Phase == GamePhase.AutoReturn) AdvanceAutoReturn();
+                if (rules.Phase == GamePhase.EndingVideo) {
                     ReleaseDesktopCursor();
                     if (!useExternalPose && EndingPresenter == null) CompleteEndingVideo();
                 }
+                if (exitMarker != null) exitMarker.SetActive(rules.Phase == GamePhase.ExitRoute || rules.Phase == GamePhase.AutoReturn);
+            } finally { UpdateXrMovementGate(); }
+        }
+
+        private void UpdateXrMovementGate()
+        {
+            if (xrMoveProvider != null) xrMoveProvider.enabled = isActiveAndEnabled && useExternalPose && CanMove;
+        }
+
+        private bool AtExit()
+        {
+            var offset = Head.position - ExitPosition;
+            float floorY = useExternalPose && xrLocomotionRoot != null ? xrLocomotionRoot.position.y : Head.position.y - 1.6f;
+            return new Vector2(offset.x, offset.z).magnitude <= .75f
+                && Mathf.Abs(floorY - ExitPosition.y) <= .6f;
+        }
+
+        private void AdvanceAutoReturn()
+        {
+            if (!calibrationValid || uiBusy || (useExternalPose && xrLocomotionRoot == null)) return;
+            if (AtExit()) { rules.ArriveAtExit(true); return; }
+            var floor = Head.position;
+            floor.y = useExternalPose ? xrLocomotionRoot.position.y : floor.y - 1.6f;
+            if (returnCorners != null && (floor - returnPosition).sqrMagnitude > .25f) returnCorners = null;
+            if (returnCorners == null || nextCorner >= returnCorners.Length) {
+                returnRetryDelay -= Time.deltaTime;
+                if (returnRetryDelay > 0f) return;
+                returnRetryDelay = 1f;
+                var path = new NavMeshPath();
+                if (!NavMesh.SamplePosition(floor, out var start, 1f, NavMesh.AllAreas)
+                    || !NavMesh.SamplePosition(ExitPosition, out var end, 1f, NavMesh.AllAreas)
+                    || !NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, path)
+                    || path.status != NavMeshPathStatus.PathComplete) return;
+                returnPosition = floor;
+                returnCorners = path.corners;
+                nextCorner = 0;
             }
-            if (exitMarker != null) exitMarker.SetActive(rules.Phase == GamePhase.ExitRoute);
+            if (nextCorner == returnCorners.Length) return;
+            var nextPosition = Vector3.MoveTowards(returnPosition, returnCorners[nextCorner], autoReturnSpeed * Time.deltaTime);
+            var movement = nextPosition - returnPosition;
+            if (useExternalPose) xrLocomotionRoot.position += movement;
+            else Head.position += movement;
+            returnPosition = nextPosition;
+            if ((returnPosition - returnCorners[nextCorner]).sqrMagnitude < .0001f) nextCorner++;
+            if (AtExit()) rules.ArriveAtExit(true);
+        }
+
+        private void OnDisable()
+        {
+            if (xrMoveProvider != null) xrMoveProvider.enabled = false;
+            if (ownsCaptureAction) captureTrigger.action?.Disable();
+            ownsCaptureAction = false;
+            ReleaseDesktopCursor();
         }
 
         private void UpdateDeveloperControls(Keyboard keyboard)
@@ -234,11 +343,9 @@ namespace AudioBugs.Tutorial
                 case GamePhase.Ready: BeginSession(); break;
                 case GamePhase.Intro:
                     rules.CompleteIntro();
-                    phaseSeconds = 0f;
                     break;
                 case GamePhase.Tutorial:
-                    CompleteTutorial();
-                    phaseSeconds = 0f;
+                    CompleteTutorial(true);
                     break;
                 case GamePhase.Active:
                 case GamePhase.Return:
@@ -290,8 +397,6 @@ namespace AudioBugs.Tutorial
             if (!focused) ReleaseDesktopCursor();
         }
 
-        private void OnDisable() => ReleaseDesktopCursor();
-
         private void MoveDesktop(Keyboard keyboard)
         {
             var input = new Vector3((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), 0,
@@ -309,18 +414,22 @@ namespace AudioBugs.Tutorial
         {
             if (uiBusy) { mask.SetActive(false); return null; }
             var ray = new Ray(AimPosition, AimForward);
-            bool hitSurface = Physics.Raycast(ray, out var surface, 20f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float nearest = hitSurface ? surface.distance : 20f;
+            const float normalRange = 3f, rayRange = 5f;
+            bool hitSurface = Physics.Raycast(ray, out var surface, rayRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = hitSurface ? surface.distance : rayRange;
             string selected = null;
             Vector3 targetPoint = default;
-            foreach (var hit in Physics.RaycastAll(ray, 20f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)) {
-                if (hit.distance > nearest || !targets.TryGetValue(hit.collider, out var group)) continue;
+            foreach (var hit in Physics.RaycastAll(ray, rayRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)) {
+                if (hit.distance > nearest || !targets.TryGetValue(hit.collider, out var group) || group.Suspended) continue;
+                if (hit.distance > (group.Variant == GameRules.RainVariant ? rayRange : normalRange)) continue;
                 var room = RoomAt(group.Point);
                 if (room != null && !RoomContains(room, Head.position)) continue;
                 selected = group.Id;
                 nearest = hit.distance;
                 targetPoint = hit.point;
             }
+            if (selected != null) rules.Groups.First(g => g.Id == selected).Scanned = true;
+            hitSurface &= surface.distance <= normalRange;
             mask.SetActive(selected != null || hitSurface);
             if (selected != null) {
                 var facing = -ray.direction;
@@ -334,6 +443,7 @@ namespace AudioBugs.Tutorial
 
         private BoxCollider RoomAt(int point)
         {
+            if (point < 0) return null;
             if (spawnRooms.Length != 0) return spawnRooms[point];
             return point == LabRoomPoint ? labRoom : null;
         }
@@ -348,7 +458,8 @@ namespace AudioBugs.Tutorial
         {
             if (!enableVoiceRevealPreview || !poseValid || !Inside || rules.Paused || rules.Phase != GamePhase.Active) return;
             var visibleIds = rules.Groups.Where(g => {
-                var direction = points[g.Point] - Head.position;
+                if (!views.TryGetValue(g.Id, out var view)) return false;
+                var direction = view.transform.position - Head.position;
                 return direction.magnitude <= 8f && Vector3.Angle(Head.forward, direction) <= 60f;
             }).Select(g => g.Id).ToArray();
             rules.Reveal(visibleIds);
@@ -367,36 +478,69 @@ namespace AudioBugs.Tutorial
             foreach (var group in rules.Groups) {
                 if (!views.TryGetValue(group.Id, out var go)) {
                     var selectedPrefab = group.Variant < variantPrefabs.Length && variantPrefabs[group.Variant] != null
-                        ? variantPrefabs[group.Variant] : groupPrefab;
+                        ? variantPrefabs[group.Variant] : group.Variant == GameRules.RainVariant ? null : groupPrefab;
                     if (selectedPrefab != null) go = Instantiate(selectedPrefab).gameObject;
                     else {
                         go = new GameObject("BugGroup");
                         var visual = new GameObject("Visual").transform;
                         visual.SetParent(go.transform, false);
                         AddLabBug(visual, Vector3.zero);
-                        AddLabBug(visual, new Vector3(-.24f, .10f, .02f));
-                        AddLabBug(visual, new Vector3(.24f, -.06f, .12f));
-                        AddLabBug(visual, new Vector3(-.07f, -.21f, -.18f));
-                        AddLabBug(visual, new Vector3(.10f, .22f, -.17f));
+                        if (group.Variant != GameRules.RainVariant) {
+                            AddLabBug(visual, new Vector3(-.24f, .10f, .02f));
+                            AddLabBug(visual, new Vector3(.24f, -.06f, .12f));
+                            AddLabBug(visual, new Vector3(-.07f, -.21f, -.18f));
+                            AddLabBug(visual, new Vector3(.10f, .22f, -.17f));
+                        }
                         go.AddComponent<BugView>().visual = visual;
                     }
                     go.name = "Bug_" + group.Variant;
-                    go.transform.position = points[group.Point];
+                    go.transform.position = TargetPosition(group);
                     var clip = group.Variant < sourceClips.Length ? sourceClips[group.Variant] : null;
                     go.GetComponent<BugView>().Initialize(revealShader, clip == null ? MakeTestTone(group.Variant) : clip,
                         new Color(.55f, .55f, .55f));
                     views[group.Id] = go;
                     targets[go.GetComponent<Collider>()] = group;
                 }
+                if (CanInteract && !group.Suspended) go.transform.position = TargetPosition(group);
                 var room = RoomAt(group.Point);
                 bool outsideRoom = room != null && !RoomContains(room, Head.position);
-                bool wallBetween = outsideRoom && Physics.Linecast(Head.position, points[group.Point],
+                bool wallBetween = outsideRoom && Physics.Linecast(Head.position, go.transform.position,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 var view = go.GetComponent<BugView>();
-                if (group.Variant == GameRules.RainVariant && view.visual != null && CanInteract)
-                    view.visual.localRotation = Quaternion.Euler(0, (rules.ExplorationSeconds - GameRules.RainStartsAt) * 30f, 0);
                 view.Present(group, !CanInteract, outsideRoom, wallBetween);
             }
+            Physics.SyncTransforms();
+        }
+
+        private Vector3 TargetPosition(BugState group)
+        {
+            if (group.Point < 0) return TutorialPosition;
+            if (group.Variant == GameRules.WalkingVariant)
+                return PositionAlongPath(outdoorAngelPath, LabAngelPath, points[group.Point], group.MotionSeconds * outdoorAngelSpeed, false);
+            if (group.Variant == GameRules.RainVariant)
+                return PositionAlongPath(rayPath, LabRayPath, points[group.Point], group.MotionSeconds * raySpeed, true);
+            return points[group.Point];
+        }
+
+        private Vector3 PositionAlongPath(Transform[] path, Vector3[] defaults, Vector3 anchor, float distance, bool loop)
+        {
+            bool configured = path.Length >= 2 && path.All(point => point != null);
+            if (!configured && !createLabGeometry) return anchor;
+            int count = configured ? path.Length : defaults.Length;
+            Vector3 At(int i) => configured ? path[i].position : defaults[i] + anchor - defaults[0];
+            int segments = loop ? count : count - 1;
+            float length = 0;
+            for (int i = 0; i < segments; i++) length += Vector3.Distance(At(i), At((i + 1) % count));
+            if (length <= .001f) return At(0);
+            float remaining = loop ? Mathf.Repeat(distance, length) : Mathf.PingPong(distance, length);
+            for (int i = 0; i < segments; i++) {
+                var from = At(i);
+                var to = At((i + 1) % count);
+                float segment = Vector3.Distance(from, to);
+                if (segment > 0f && remaining <= segment) return Vector3.Lerp(from, to, remaining / segment);
+                remaining -= segment;
+            }
+            return At(loop ? 0 : count - 1);
         }
 
         private void ShowCapturePreview(string id)
@@ -469,15 +613,21 @@ namespace AudioBugs.Tutorial
 
         public void BeginSession() {
             if (!CanInteract || !calibrationValid || !rules.Begin()) return;
-            phaseSeconds = 0f;
             if (!useExternalPose) {
                 yaw = pitch = 0f;
-                Head.SetPositionAndRotation(new Vector3(0, 1.6f, 0), Quaternion.identity);
+                Head.SetPositionAndRotation(ExitPosition + Vector3.up * 1.6f, Quaternion.identity);
             }
+            if (catcherVisual != null) catcherVisual.SetActive(true);
+            if (automaticDemos) SpawnTutorialTarget();
+            LockDesktopCursor();
         }
-        public bool CompleteTutorial()
+        public void SpawnTutorialTarget() => rules.SpawnTutorialTarget(0);
+
+        public bool CompleteTutorial() => CompleteTutorial(false);
+
+        private bool CompleteTutorial(bool developmentSkip)
         {
-            if (!rules.CompleteTutorial(labRoom != null ? LabRoomPoint : (int?)null, points.Length, fixedPointVariants)) return false;
+            if (!rules.CompleteTutorial(labRoom != null ? LabRoomPoint : (int?)null, points.Length, fixedPointVariants, developmentSkip)) return false;
             LockDesktopCursor();
             return true;
         }
@@ -485,13 +635,16 @@ namespace AudioBugs.Tutorial
         public void ConfirmRecycle()
         {
             if (!rules.ConfirmRecycle(poseValid, Inside)) return;
+            if (rainEffects != null) rainEffects.SetActive(false);
+            if (catcherVisual != null) catcherVisual.SetActive(false);
             ClearCapturePreview();
         }
         public void CompleteRepair() { rules.CompleteRepair(); }
+        public void UpdateRepairProgress(float progress) { if (CanInteract) rules.UpdateRepairProgress(progress); }
         public void CompleteEndingVideo() { if (CanInteract) rules.CompleteEndingVideo(); }
         public void OpenThankYou() { if (CanInteract) rules.OpenThankYou(); }
         public void FinishThankYou() { if (CanInteract) rules.FinishThankYou(); }
-        public void SetPaused(bool paused) { if (!paused && (!poseValid || !Inside || !calibrationValid)) return; rules.SetPaused(paused); if (mask != null) SyncViews(); }
+        public void SetPaused(bool paused) { if (!paused && (!poseValid || !Inside || !calibrationValid)) return; rules.SetPaused(paused); UpdateXrMovementGate(); if (mask != null) SyncViews(); }
         public bool RestoreEnding(int[] variants) {
             if (rules.Phase != GamePhase.Ready || !rules.RestoreCompleted(variants)) return false;
             SyncViews(); return true;
@@ -499,10 +652,13 @@ namespace AudioBugs.Tutorial
         public void AbortSession() {
             if (rules.Phase == GamePhase.Ending) return;
             ClearCapturePreview();
-            rules = new GameRules(); CurrentTargetId = null; phaseSeconds = 0; uiBusy = false;
+            rules = new GameRules(); CurrentTargetId = null; uiBusy = false;
+            ResetSceneState();
             if (rainEffects != null) rainEffects.SetActive(false);
             if (exitMarker != null) exitMarker.SetActive(false);
             if (mask != null) mask.SetActive(false); SyncViews();
+            onSessionReset.Invoke();
+            UpdateXrMovementGate();
         }
         // 僅由 I2 在「本機保存＋結尾＋交票」全部確認後呼叫。
         public bool ResetForNextSession()
@@ -511,14 +667,25 @@ namespace AudioBugs.Tutorial
             ClearCapturePreview();
             foreach (var go in views.Values) go.GetComponent<AudioSource>()?.Stop();
             rules = new GameRules();
+            ResetSceneState();
             if (rainEffects != null) rainEffects.SetActive(false);
             if (exitMarker != null) exitMarker.SetActive(false);
-            CurrentTargetId = null; phaseSeconds = 0f; uiBusy = false;
+            CurrentTargetId = null; uiBusy = false;
             if (mask != null) mask.SetActive(false);
             SyncViews();
             foreach (var clip in generatedClips) Destroy(clip);
             generatedClips.Clear();
+            onSessionReset.Invoke();
+            UpdateXrMovementGate();
             return true;
+        }
+
+        private void ResetSceneState()
+        {
+            returnCorners = null;
+            nextCorner = 0;
+            returnRetryDelay = 0f;
+            if (catcherVisual != null) catcherVisual.SetActive(true);
         }
         public void SaveLabResult()
         {
@@ -535,17 +702,23 @@ namespace AudioBugs.Tutorial
             GUILayout.BeginArea(new Rect(12, 12, 560, 350), GUI.skin.box);
             GUILayout.Label("DEVELOPMENT TEST | P: pause / resume");
             if (!useExternalPose)
-                GUILayout.Label("WASD: move | Mouse: look | Esc: cursor | Tab: mouse look");
+                GUILayout.Label("WASD: move | Mouse: look | Hold LMB: catch | Esc: cursor | Tab: mouse look");
             GUILayout.Label($"Phase: {rules.Phase} | SAN: {rules.San} | Collected: {rules.Collected.Count}");
             if (rules.Phase == GamePhase.Active) GUILayout.Label($"Weather: {(rules.IsRaining ? "rain" : "dry")} | Active: {rules.ExplorationSeconds:F0}s");
-            if (rules.Phase == GamePhase.Tutorial) GUILayout.Label("Listen > aim for 3s > recycle > go to the ending marker. Demo only.");
-            foreach (var group in rules.Groups) GUILayout.Label($"Variant {group.Variant + 1}: {group.Progress:P0} | gain {group.Gain:F2}");
+            if (rules.Phase == GamePhase.Tutorial) GUILayout.Label("Listen, approach, aim and hold for 3s.");
+            foreach (var group in rules.Groups.Where(g => !g.Suspended))
+                GUILayout.Label($"Variant {GameRules.VariantCode(group.Variant)}: {group.Progress:P0} | gain {group.Gain:F2}");
             if (rules.CanRecycle && !rules.StationVisited)
                 GUILayout.Label("Reach the far end of the street and aim the tip at the station.");
             if (rules.Phase == GamePhase.ExitRoute)
+            {
                 GUILayout.Label(exitMarker != null && exitAnchor == null
-                    ? "Find the cyan disk on the ground to the right of the station."
-                    : "Go to the ending marker near the recycling station.");
+                    ? "Return to the cyan disk at the starting point."
+                    : "Return to the ending marker at the starting point.");
+                GUILayout.Label($"Return within: {Mathf.CeilToInt(GameRules.ExitRouteSecondsLimit - rules.ExitRouteSeconds)}s");
+            }
+            if (rules.Phase == GamePhase.AutoReturn)
+                GUILayout.Label(returnCorners == null ? "Auto-return: waiting for a walkable NavMesh path." : "Auto-return: moving to the starting point.");
             if (rules.Phase == GamePhase.ThankYou && !rules.LetterOpened && EndingPresenter == null)
                 GUILayout.Label("You reached the ending.");
             if (rules.Phase == GamePhase.ThankYou && rules.LetterOpened)
@@ -553,8 +726,8 @@ namespace AudioBugs.Tutorial
             if (rules.Paused) GUILayout.Label("Paused. Press P to resume.");
             else {
                 var action = rules.Phase switch {
-                    GamePhase.Ready => "Start intro",
-                    GamePhase.Intro or GamePhase.Tutorial => "Skip current demonstration",
+                    GamePhase.Ready => "Start tutorial",
+                    GamePhase.Intro or GamePhase.Tutorial => "Skip tutorial (development)",
                     GamePhase.Active or GamePhase.Return when rules.StationVisited => "Confirm recycle",
                     GamePhase.Recycling => "Complete placeholder repair",
                     GamePhase.EndingVideo => "Complete placeholder ending",
