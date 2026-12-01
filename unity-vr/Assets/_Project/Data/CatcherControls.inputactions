@@ -1,0 +1,18 @@
+{
+    "name": "CatcherControls",
+    "maps": [
+        {
+            "name": "Catcher",
+            "id": "452fee5d-69a2-4df1-a47d-a88e3cf498a5",
+            "actions": [
+                { "name": "Capture", "type": "Button", "id": "54024509-e24e-4915-b42c-4422df181bfa", "expectedControlType": "Button" },
+                { "name": "ToggleCollection", "type": "Button", "id": "7fc9bc86-a243-40df-a993-3baee9ba26d9", "expectedControlType": "Button" }
+            ],
+            "bindings": [
+                { "id": "8f9b4780-a338-4b79-a6cd-ae7a06c73e7f", "path": "<XRController>{RightHand}/{TriggerButton}", "action": "Capture" },
+                { "id": "c564a75a-51dc-4f82-a275-cce82831b1a2", "path": "<XRController>{RightHand}/{PrimaryButton}", "action": "ToggleCollection" }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}
