@@ -172,7 +172,9 @@ namespace AudioBugs.Editor
                 lab.trackedHead = head.transform;
                 lab.trackedAim = hand;
                 lab.trackedTip = hand;
-                lab.Rules.Begin(); lab.Rules.CompleteIntro(); lab.Rules.CompleteTutorial();
+                var rules = lab.Rules;
+                Require(rules.Begin() && rules.CompleteTutorial(developmentSkip: true) && rules.Phase == GamePhase.Active,
+                    "Right-stick validation must start in free exploration.");
                 look = testRoot.AddComponent<RightStickLook>();
                 look.lab = lab; look.xrOrigin = origin;
                 look.lookAction = FindActionReference("Look");
