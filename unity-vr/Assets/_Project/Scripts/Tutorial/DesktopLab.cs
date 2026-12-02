@@ -703,6 +703,8 @@ namespace AudioBugs.Tutorial
             GUILayout.Label("DEVELOPMENT TEST | P: pause / resume");
             if (!useExternalPose)
                 GUILayout.Label("WASD: move | Mouse: look | Hold LMB: catch | Esc: cursor | Tab: mouse look");
+            else if (InputSystem.devices.Any(device => device.layout == "XRSimulatedController"))
+                GUILayout.Label("XR SIM | ] select right hand | Aim and hold T for 3s");
             GUILayout.Label($"Phase: {rules.Phase} | SAN: {rules.San} | Collected: {rules.Collected.Count}");
             if (rules.Phase == GamePhase.Active) GUILayout.Label($"Weather: {(rules.IsRaining ? "rain" : "dry")} | Active: {rules.ExplorationSeconds:F0}s");
             if (rules.Phase == GamePhase.Tutorial) GUILayout.Label("Listen, approach, aim and hold for 3s.");
