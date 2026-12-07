@@ -517,7 +517,18 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   groupPrefab: {fileID: 2327117964448021249, guid: 1659d3c52a1174429b7afc58d094cfb4, type: 3}
-  variantPrefabs: []
+  variantPrefabs:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 2327117964448021249, guid: 87dde66fab0f148cc8ed98f7efd24649, type: 3}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   spawnPoints: []
   spawnVariantCodes: []
   spawnRooms: []
@@ -544,12 +555,19 @@ MonoBehaviour:
       m_Name: Capture
       m_Type: 1
       m_ExpectedControlType: Button
-      m_Id:
-      m_Processors:
-      m_Interactions:
+      m_Id: 
+      m_Processors: 
+      m_Interactions: 
       m_SingletonActionBindings: []
       m_Flags: 0
+      m_Priority: 0
     m_Reference: {fileID: 7662704844964610541, guid: 1a6aa7862c144cda99d91e2c2a9afa72, type: 3}
+  tutorialPoint: {fileID: 0}
+  outdoorAngelPath: []
+  rayPath: []
+  outdoorAngelSpeed: 0.65
+  raySpeed: 0.7
+  autoReturnSpeed: 0.6
   catcherVisual: {fileID: 1365707475}
   uiBusy: 0
   poseValid: 1
