@@ -5,17 +5,17 @@ flowchart TD
   mask["Mask 隨落點移動／不需要命中音虫"]
   hideMask["無落點／失效／UI 接管／收起光罩"]
   targetRay["同方向檢查群落／距離／遮擋／狀態"]
-  valid{"姿態／圓內／距離有效／右手扳機持續按住／命中可捕捉群落？"}
-  pause["瞄偏或鬆開：暫停捕捉／保留進度、外觀與音量"]
-  load["載入目前群落進度／重建外觀與對應音量／新群落從 0 開始"]
-  progress["按住且有效對準才累積／顯現、聲音隨進度變化"]
-  ui["群落進度／虛擬螢幕／使用同一份 Unity 資料"]
-  time{"同群累積達 3 秒／群落仍有效？"}
-  update["CAPTURE_PROGRESS／等待新鮮瞄準資料"]
-  commit["停聲／記錄一次／切換 SAN 扣除速率"]
-  feedback["進度滿格／UI／震動／5 群或 SAN 0 返站"]
+  valid{"姿態／圓內／距離有效／命中可捕捉群落？"}
+  pause["保留掃描與捕捉進度／恢復有效操作時接續"]
+  load["只瞄準即可掃描／約 3 秒完全顯形"]
+  progress["顯形 100% 後持續對準／長按扳機開始吸收"]
+  ui["CaptureFill 顯示捕捉進度／中斷維持掃描完成 100%"]
+  time{"有效長按累積滿 3 秒？"}
+  update["持續檢查瞄準與扳機／中斷暫停累積"]
+  commit["完全收進／停聲／記錄一次／切換 SAN 扣除速度"]
+  feedback["顯示精細版模型／5 群或 SAN 0 返站"]
   ended["群落移除／回收結算／本場結束／重置"]
-  clear["清該群進度與顯現基準／新群落不繼承"]
+  clear["清掃描與捕捉狀態／新群落不繼承"]
   pose --> surfaceRay
   surfaceRay --> surfaceValid
   surfaceValid -->|"是"| mask

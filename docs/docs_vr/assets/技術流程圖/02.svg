@@ -69,41 +69,38 @@
 <text x="260.0" y="505.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">同方向檢查群落</text>
 <text x="260.0" y="535.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">距離／遮擋／狀態</text>
 <polygon points="760.0,448 930,520.0 760.0,592 590,520.0" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="760.0" y="490.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="19" fill="#24334b" text-anchor="middle">姿態／圓內／距離有效</text>
-<text x="760.0" y="520.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="19" fill="#24334b" text-anchor="middle">右手扳機持續按住</text>
-<text x="760.0" y="550.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="19" fill="#24334b" text-anchor="middle">命中可捕捉群落？</text>
+<text x="760.0" y="505.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="19" fill="#24334b" text-anchor="middle">姿態／圓內／距離有效</text>
+<text x="760.0" y="535.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="19" fill="#24334b" text-anchor="middle">命中可捕捉群落？</text>
 <rect x="600" y="720" width="320" height="120" rx="15" fill="#fff0df" stroke="#cc9154" stroke-width="2"/>
-<text x="760.0" y="765.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">瞄偏或鬆開：暫停捕捉</text>
-<text x="760.0" y="795.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">保留進度、外觀與音量</text>
+<text x="760.0" y="765.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">保留掃描與捕捉進度</text>
+<text x="760.0" y="795.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">恢復有效操作時接續</text>
 <rect x="1100" y="460" width="360" height="140" rx="15" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="1280.0" y="500.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">載入目前群落進度</text>
-<text x="1280.0" y="530.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">重建外觀與對應音量</text>
-<text x="1280.0" y="560.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">新群落從 0 開始</text>
+<text x="1280.0" y="515.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">只瞄準即可掃描</text>
+<text x="1280.0" y="545.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">約 3 秒完全顯形</text>
 <rect x="1100" y="720" width="360" height="140" rx="15" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="1280.0" y="775.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">按住且有效對準才累積</text>
-<text x="1280.0" y="805.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">顯現、聲音隨進度變化</text>
+<text x="1280.0" y="775.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">顯形 100% 後持續對準</text>
+<text x="1280.0" y="805.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">長按扳機開始吸收</text>
 <rect x="1600" y="720" width="320" height="120" rx="15" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="1760.0" y="765.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">群落進度／虛擬螢幕</text>
-<text x="1760.0" y="795.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">使用同一份 Unity 資料</text>
+<text x="1760.0" y="765.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">CaptureFill 顯示捕捉進度</text>
+<text x="1760.0" y="795.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">中斷維持掃描完成 100%</text>
 <polygon points="1260.0,968 1430,1040.0 1260.0,1112 1090,1040.0" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="1260.0" y="1025.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">同群累積達 3 秒</text>
-<text x="1260.0" y="1055.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">群落仍有效？</text>
+<text x="1260.0" y="1040.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">有效長按累積滿 3 秒？</text>
 <rect x="600" y="1240" width="320" height="120" rx="15" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="760.0" y="1285.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">CAPTURE_PROGRESS</text>
-<text x="760.0" y="1315.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">等待新鮮瞄準資料</text>
+<text x="760.0" y="1285.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">持續檢查瞄準與扳機</text>
+<text x="760.0" y="1315.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">中斷暫停累積</text>
 <rect x="1100" y="1240" width="320" height="120" rx="15" fill="#e7f4e9" stroke="#69a977" stroke-width="2"/>
-<text x="1260.0" y="1285.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">停聲／記錄一次</text>
-<text x="1260.0" y="1315.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">切換 SAN 扣除速率</text>
+<text x="1260.0" y="1285.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">完全收進／停聲／記錄一次</text>
+<text x="1260.0" y="1315.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">切換 SAN 扣除速度</text>
 <rect x="1600" y="1240" width="320" height="120" rx="15" fill="#e5f5f1" stroke="#459489" stroke-width="2"/>
-<text x="1760.0" y="1285.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">進度滿格／UI／震動</text>
+<text x="1760.0" y="1285.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">顯示精細版模型</text>
 <text x="1760.0" y="1315.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">5 群或 SAN 0 返站</text>
 <rect x="100" y="1500" width="320" height="120" rx="15" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
 <text x="260.0" y="1545.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">群落移除／回收結算</text>
 <text x="260.0" y="1575.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">本場結束／重置</text>
 <rect x="600" y="1500" width="320" height="120" rx="15" fill="#e8f1fd" stroke="#7099c9" stroke-width="2"/>
-<text x="760.0" y="1545.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">清該群進度與顯現基準</text>
+<text x="760.0" y="1545.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">清掃描與捕捉狀態</text>
 <text x="760.0" y="1575.0" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="22" fill="#24334b" text-anchor="middle">新群落不繼承</text>
-<text x="65" y="60" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="34" fill="#24334b" text-anchor="start">02  動態光罩與群落捕捉分開判定</text>
+<text x="65" y="60" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="34" fill="#24334b" text-anchor="start">02  動態光罩、掃描與捕捉</text>
 <text x="65" y="104" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="18" fill="#66758b" text-anchor="start">上方：有場景落點就更新光罩；下方：只有有效命中群落才累積進度。 捕捉進度提高時，該群聲音逐漸降低。</text>
 <text x="65" y="1758" dominant-baseline="central" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="17" fill="#758299" text-anchor="start">VR 技術資料／事件流程｜箭頭為資料與事件；參數與驗證見待確認清單</text>
 </svg>
