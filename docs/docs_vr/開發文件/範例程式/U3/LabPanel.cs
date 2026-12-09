@@ -47,14 +47,17 @@ namespace AudioBugs.Tutorial
                 successRemaining = 0f;
                 ClearHover();
             }
-            var target = lab.CurrentTarget;
+            var target = lab.ProgressTarget;
             if (rules.Collected.Count > lastCount || (rules.TutorialCaptured && !lastTutorialCapture))
                 successRemaining = .6f;
             lastCount = rules.Collected.Count;
             lastTutorialCapture = rules.TutorialCaptured;
             if (lab.CanInteract) successRemaining = Mathf.Max(0, successRemaining - Time.deltaTime);
-            if (captureFill != null) captureFill.fillAmount = successRemaining > 0 ? 1f : target?.Progress ?? 0f;
-            if (statusText != null) statusText.text = target == null ? "" : $"{Name(target.Variant)} {Code(target.Variant)}";
+            if (captureFill != null) captureFill.fillAmount = successRemaining > 0 ? 1f : target?.CaptureProgress ?? 0f;
+            if (statusText != null) {
+                statusText.text = target == null ? "" : $"{Name(target.Variant)} {Code(target.Variant)}";
+                if (target?.ScanComplete == true) statusText.text += "\n掃描完成 100%";
+            }
             bool recycle = rules.CanRecycle && rules.StationVisited;
             bool holdingCatcher = rules.Phase == GamePhase.Tutorial || rules.Phase == GamePhase.Active || rules.Phase == GamePhase.Return;
             if (!holdingCatcher || recycle) { collectionOpen = false; selectedVariant = -1; }

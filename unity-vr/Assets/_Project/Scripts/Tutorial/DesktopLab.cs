@@ -74,6 +74,7 @@ namespace AudioBugs.Tutorial
         private BoxCollider labRoom;
         private GameObject capturePreview;
         private float capturePreviewRemaining;
+        private string lastProgressTargetId;
         private float yaw, pitch;
         private bool desktopCursorCaptured;
         private Vector3[] returnCorners;
@@ -90,6 +91,9 @@ namespace AudioBugs.Tutorial
         public GameRules Rules => rules;
         public string CurrentTargetId { get; private set; }
         public BugState CurrentTarget => rules.Groups.FirstOrDefault(g => g.Id == CurrentTargetId);
+        public BugState ProgressTarget => rules.Phase == GamePhase.Tutorial || rules.Phase == GamePhase.Active
+            ? CurrentTarget ?? rules.Groups.FirstOrDefault(g => g.Id == lastProgressTargetId && !g.Suspended && g.ScanComplete)
+            : null;
         public Vector3 PlayerHeadPosition => Head.position;
         public bool CanInteract => !rules.Paused && poseValid && calibrationValid && Inside;
         internal Behaviour EndingPresenter { get; set; }
@@ -228,7 +232,6 @@ namespace AudioBugs.Tutorial
                 }
                 if (!useExternalPose && CanMove && Keyboard.current != null) MoveDesktop(Keyboard.current);
                 foreach (var group in rules.Groups) {
-                    group.Scanned = false;
                     if (!group.Suspended && rules.Phase == GamePhase.Active) group.MotionSeconds += Time.deltaTime;
                 }
                 SyncViews();
@@ -237,9 +240,12 @@ namespace AudioBugs.Tutorial
                     if (!tutorial && enableVoiceRevealPreview && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
                         TriggerVoiceForDevelopment();
                     CurrentTargetId = FindTargetAndMoveMask();
+                    if (CurrentTargetId != null) lastProgressTargetId = CurrentTargetId;
                     bool wasRaining = rules.IsRaining;
-                    string heldTarget = CaptureHeld ? CurrentTargetId : null;
-                    string captured = tutorial ? rules.TickTutorial(Time.deltaTime, heldTarget) : rules.Tick(Time.deltaTime, heldTarget);
+                    bool captureHeld = CaptureHeld;
+                    string captured = tutorial
+                        ? rules.TickTutorial(Time.deltaTime, CurrentTargetId, captureHeld)
+                        : rules.Tick(Time.deltaTime, CurrentTargetId, captureHeld);
                     if (wasRaining != rules.IsRaining) {
                         if (rainEffects != null) rainEffects.SetActive(rules.IsRaining);
                         if (rules.IsRaining) onRainStarted.Invoke();
@@ -248,6 +254,7 @@ namespace AudioBugs.Tutorial
                     if (captured != null) {
                         ShowCapturePreview(captured);
                         CurrentTargetId = null;
+                        lastProgressTargetId = null;
                         if (tutorial) {
                             if (automaticDemos) CompleteTutorial();
                         } else {
@@ -256,7 +263,7 @@ namespace AudioBugs.Tutorial
                         }
                     }
                     SyncViews();
-                } else { CurrentTargetId = null; mask.SetActive(false); }
+                } else { CurrentTargetId = null; lastProgressTargetId = null; mask.SetActive(false); }
                 if (rules.CanRecycle) {
                     float headDistance = Vector2.Distance(new Vector2(Head.position.x, Head.position.z), new Vector2(StationPosition.x, StationPosition.z));
                     var tip = useExternalPose && trackedTip != null ? trackedTip.position : useExternalPose
@@ -412,7 +419,10 @@ namespace AudioBugs.Tutorial
 
         private string FindTargetAndMoveMask()
         {
-            if (uiBusy) { mask.SetActive(false); return null; }
+            if (uiBusy || (!useExternalPose && !desktopCursorCaptured)) {
+                mask.SetActive(false);
+                return null;
+            }
             var ray = new Ray(AimPosition, AimForward);
             const float normalRange = 3f, rayRange = 5f;
             bool hitSurface = Physics.Raycast(ray, out var surface, rayRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -428,7 +438,6 @@ namespace AudioBugs.Tutorial
                 nearest = hit.distance;
                 targetPoint = hit.point;
             }
-            if (selected != null) rules.Groups.First(g => g.Id == selected).Scanned = true;
             hitSurface &= surface.distance <= normalRange;
             mask.SetActive(selected != null || hitSurface);
             if (selected != null) {
@@ -652,7 +661,7 @@ namespace AudioBugs.Tutorial
         public void AbortSession() {
             if (rules.Phase == GamePhase.Ending) return;
             ClearCapturePreview();
-            rules = new GameRules(); CurrentTargetId = null; uiBusy = false;
+            rules = new GameRules(); CurrentTargetId = null; lastProgressTargetId = null; uiBusy = false;
             ResetSceneState();
             if (rainEffects != null) rainEffects.SetActive(false);
             if (exitMarker != null) exitMarker.SetActive(false);
@@ -670,7 +679,7 @@ namespace AudioBugs.Tutorial
             ResetSceneState();
             if (rainEffects != null) rainEffects.SetActive(false);
             if (exitMarker != null) exitMarker.SetActive(false);
-            CurrentTargetId = null; uiBusy = false;
+            CurrentTargetId = null; lastProgressTargetId = null; uiBusy = false;
             if (mask != null) mask.SetActive(false);
             SyncViews();
             foreach (var clip in generatedClips) Destroy(clip);
@@ -702,14 +711,17 @@ namespace AudioBugs.Tutorial
             GUILayout.BeginArea(new Rect(12, 12, 560, 350), GUI.skin.box);
             GUILayout.Label("DEVELOPMENT TEST | P: pause / resume");
             if (!useExternalPose)
-                GUILayout.Label("WASD: move | Mouse: look | Hold LMB: catch | Esc: cursor | Tab: mouse look");
+                GUILayout.Label("WASD: move | Mouse: look | Aim: scan | Hold LMB: capture | Esc / Tab: cursor");
             else if (InputSystem.devices.Any(device => device.layout == "XRSimulatedController"))
-                GUILayout.Label("XR SIM | ] select right hand | Aim and hold T for 3s");
+                GUILayout.Label("XR SIM | ] select right hand | Aim: scan | Hold T after scanning");
             GUILayout.Label($"Phase: {rules.Phase} | SAN: {rules.San} | Collected: {rules.Collected.Count}");
             if (rules.Phase == GamePhase.Active) GUILayout.Label($"Weather: {(rules.IsRaining ? "rain" : "dry")} | Active: {rules.ExplorationSeconds:F0}s");
-            if (rules.Phase == GamePhase.Tutorial) GUILayout.Label("Listen, approach, aim and hold for 3s.");
+            if (rules.Phase == GamePhase.Tutorial) GUILayout.Label("Listen and approach. Aim for 3s to scan, then hold for 3s to capture.");
+            var progressTarget = ProgressTarget;
+            if (progressTarget != null && progressTarget.ScanComplete)
+                GUILayout.Label($"掃描完成 100% | Capture {progressTarget.CaptureProgress:P0}");
             foreach (var group in rules.Groups.Where(g => !g.Suspended))
-                GUILayout.Label($"Variant {GameRules.VariantCode(group.Variant)}: {group.Progress:P0} | gain {group.Gain:F2}");
+                GUILayout.Label($"Variant {GameRules.VariantCode(group.Variant)}: Scan {group.ScanProgress:P0} | Capture {group.CaptureProgress:P0} | gain {group.Gain:F2}");
             if (rules.CanRecycle && !rules.StationVisited)
                 GUILayout.Label("Reach the far end of the street and bring the tip into the station.");
             if (rules.Phase == GamePhase.ExitRoute)
