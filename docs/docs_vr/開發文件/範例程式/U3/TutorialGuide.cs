@@ -15,7 +15,7 @@ namespace AudioBugs.Tutorial
         public Transform lessonPoint;
         [Min(.5f)] public float approachDistance = 2.5f;
         [TextArea] public string listenLine = "聽聽前方的聲音，走到聲源附近。";
-        [TextArea] public string captureLine = "對準音虫，按住右手扳機直到進度條滿格。";
+        [TextArea] public string captureLine = "對準音虫，等牠完全顯形，再按住右手扳機直到捕捉進度條滿格。移開或放手後，重新對準就能接續。";
         [TextArea] public string readUiLine = "進度在捕捉器上，左上是 SAN。按右手 A 開關圖鑑，用左手扳機點選。按開始探索出發。";
         private int step = -1;
 

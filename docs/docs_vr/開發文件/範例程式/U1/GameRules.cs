@@ -9,19 +9,31 @@ namespace AudioBugs.Tutorial
 
     public sealed class BugState
     {
+        internal const float StageSeconds = 3f;
         public string Id;
         public int Point;
         public int Variant;
-        public float Seconds;
+        public float ScanSeconds { get; private set; }
+        public float CaptureSeconds { get; private set; }
         public float VoiceAge = -1f;
         public bool Suspended;
-        public bool Scanned;
         public float MotionSeconds;
-        public float Progress => Math.Min(1f, Seconds / 3f);
-        public float Gain => 1f - Progress;
+        public float ScanProgress => ScanSeconds / StageSeconds;
+        public float CaptureProgress => CaptureSeconds / StageSeconds;
+        public bool ScanComplete => ScanSeconds >= StageSeconds;
+        public float Progress => CaptureProgress;
+        public float Gain => 1f - CaptureProgress;
         public float VoiceVisibility => VoiceAge < 0f || VoiceAge >= 4f ? 0f
             : VoiceAge <= 3f ? VoiceAge / 3f : 4f - VoiceAge;
-        public float Visibility => Suspended ? 0f : Math.Max(Math.Max(Progress, VoiceVisibility), Scanned ? .18f : 0f);
+        public float Visibility => Suspended ? 0f : Math.Max(ScanProgress, VoiceVisibility);
+
+        internal void AdvanceInteraction(float delta, bool captureHeld)
+        {
+            float scanTime = Math.Min(delta, StageSeconds - ScanSeconds);
+            ScanSeconds = Math.Min(StageSeconds, ScanSeconds + scanTime);
+            if (captureHeld && ScanComplete)
+                CaptureSeconds = Math.Min(StageSeconds, CaptureSeconds + (delta - scanTime));
+        }
     }
 
     public sealed class GameRules
@@ -97,13 +109,13 @@ namespace AudioBugs.Tutorial
             return true;
         }
 
-        public string TickTutorial(float delta, string aimedId)
+        public string TickTutorial(float delta, string aimedId, bool captureHeld)
         {
             if (Paused || Phase != GamePhase.Tutorial || !IsValidDelta(delta)) return null;
             var target = groups.Find(group => group.Id == aimedId);
             if (target == null) return null;
-            target.Seconds = Math.Min(3f, target.Seconds + delta);
-            if (target.Progress < 1f) return null;
+            target.AdvanceInteraction(delta, captureHeld);
+            if (target.CaptureProgress < 1f) return null;
             groups.Remove(target);
             TutorialCaptured = true;
             return target.Id;
@@ -146,11 +158,10 @@ namespace AudioBugs.Tutorial
             return true;
         }
 
-        // aimedId 只在按住扳機且命中有效目標時傳入。
-        public string Tick(float delta, string aimedId)
+        public string Tick(float delta, string aimedId, bool captureHeld)
         {
             if (Paused || Phase != GamePhase.Active || !IsValidDelta(delta)) return null;
-            if (weatherCapture != null && weatherCapture != aimedId) {
+            if (weatherCapture != null && (!captureHeld || weatherCapture != aimedId)) {
                 var interrupted = groups.Find(group => group.Id == weatherCapture);
                 if (interrupted != null) {
                     if (IsRaining) interrupted.Suspended = true;
@@ -167,12 +178,16 @@ namespace AudioBugs.Tutorial
                 float loss = SanLossPerMinute[collected.Count] / 60f;
                 float toZero = SanValue / loss;
                 var target = groups.Find(group => group.Id == aimedId && !group.Suspended);
-                float toCapture = target == null ? float.PositiveInfinity : 3f - target.Seconds;
-                float step = Math.Min(delta, Math.Min(toWeather, Math.Min(toZero, toCapture)));
+                var captureTarget = captureHeld && target?.ScanComplete == true ? target : null;
+                float toScan = target != null && !target.ScanComplete
+                    ? BugState.StageSeconds - target.ScanSeconds : float.PositiveInfinity;
+                float toCapture = captureTarget != null
+                    ? BugState.StageSeconds - captureTarget.CaptureSeconds : float.PositiveInfinity;
+                float step = Math.Min(Math.Min(delta, toWeather), Math.Min(toZero, Math.Min(toScan, toCapture)));
                 delta -= step;
                 ExplorationSeconds = step >= toWeather ? boundary : ExplorationSeconds + step;
                 SanValue = Math.Max(0f, SanValue - step * loss);
-                if (target != null) target.Seconds = Math.Min(3f, target.Seconds + step);
+                target?.AdvanceInteraction(step, captureHeld);
                 foreach (var group in groups)
                     if (!group.Suspended && group.VoiceAge >= 0f) group.VoiceAge += step;
 
@@ -181,12 +196,12 @@ namespace AudioBugs.Tutorial
                     BeginReturn();
                     break;
                 }
-                if (step >= toWeather) ChangeWeather(boundary == RainStartsAt, target);
-                if (target != null && step >= toCapture) {
-                    captured = target.Id;
-                    groups.Remove(target);
+                if (step >= toWeather) ChangeWeather(boundary == RainStartsAt, captureTarget);
+                if (captureTarget != null && step >= toCapture) {
+                    captured = captureTarget.Id;
+                    groups.Remove(captureTarget);
                     if (weatherCapture == captured) weatherCapture = null;
-                    collected.Add(target.Variant);
+                    collected.Add(captureTarget.Variant);
                     if (collected.Count >= CaptureLimit) BeginReturn();
                     else RefillRegularGroups();
                 }
@@ -196,13 +211,13 @@ namespace AudioBugs.Tutorial
 
         private static bool IsValidDelta(float delta) => delta > 0f && !float.IsNaN(delta) && !float.IsInfinity(delta);
 
-        private void ChangeWeather(bool raining, BugState target)
+        private void ChangeWeather(bool raining, BugState captureTarget)
         {
             IsRaining = raining;
             weatherCapture = null;
             if (raining) {
                 foreach (var group in groups) {
-                    group.Suspended = group != target || group.Seconds <= 0f;
+                    group.Suspended = group != captureTarget || group.CaptureSeconds <= 0f;
                     if (!group.Suspended) weatherCapture = group.Id;
                 }
                 SpawnOne(rain: true);
@@ -211,8 +226,8 @@ namespace AudioBugs.Tutorial
 
             foreach (var group in groups)
                 group.Suspended = false;
-            if (target != null && target.Variant == RainVariant && target.Seconds > 0f)
-                weatherCapture = target.Id;
+            if (captureTarget != null && captureTarget.Variant == RainVariant && captureTarget.CaptureSeconds > 0f)
+                weatherCapture = captureTarget.Id;
             groups.RemoveAll(group => group.Variant == RainVariant && group.Id != weatherCapture);
             RefillRegularGroups();
         }
