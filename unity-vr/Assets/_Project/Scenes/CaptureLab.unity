@@ -518,9 +518,9 @@ MonoBehaviour:
   - {fileID: 0}
   groupPrefab: {fileID: 2327117964448021249, guid: 1659d3c52a1174429b7afc58d094cfb4, type: 3}
   variantPrefabs:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 2327117964448021249, guid: 316c0e711703c4c29a2b2af7836e6f37, type: 3}
+  - {fileID: 2327117964448021249, guid: 316c0e711703c4c29a2b2af7836e6f37, type: 3}
+  - {fileID: 2327117964448021249, guid: 316c0e711703c4c29a2b2af7836e6f37, type: 3}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
@@ -528,7 +528,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 2327117964448021249, guid: 316c0e711703c4c29a2b2af7836e6f37, type: 3}
   spawnPoints: []
   spawnVariantCodes: []
   spawnRooms: []
