@@ -91,6 +91,37 @@ namespace AudioBugs.Tutorial
         public GameRules Rules => rules;
         public string CurrentTargetId { get; private set; }
         public BugState CurrentTarget => rules.Groups.FirstOrDefault(g => g.Id == CurrentTargetId);
+        public bool TryGetCurrentAimPose(out Vector3 position, out Quaternion rotation)
+        {
+            if (CurrentTargetId != null && mask != null && mask.activeSelf) {
+                // The mask is placed at the actual ray hit point, which is the
+                // same point shown by the aiming dot.
+                position = mask.transform.position;
+                rotation = mask.transform.rotation;
+                return true;
+            }
+            position = default;
+            rotation = default;
+            return false;
+        }
+        public bool TryGetCurrentTargetPosition(out Vector3 position)
+        {
+            if (CurrentTargetId != null && views.TryGetValue(CurrentTargetId, out var view) && view != null) {
+                var bugView = view.GetComponent<BugView>();
+                var renderers = bugView != null && bugView.visual != null
+                    ? bugView.visual.GetComponentsInChildren<Renderer>() : view.GetComponentsInChildren<Renderer>();
+                if (renderers.Length > 0) {
+                    var bounds = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                    position = bounds.center;
+                } else position = view.transform.position;
+                return true;
+            }
+            position = default;
+            return false;
+        }
+        public bool CaptureInProgress => CanInteract && CurrentTarget?.ScanComplete == true && CaptureHeld
+            && (rules.Phase == GamePhase.Tutorial || rules.Phase == GamePhase.Active);
         public BugState ProgressTarget => rules.Phase == GamePhase.Tutorial || rules.Phase == GamePhase.Active
             ? CurrentTarget ?? rules.Groups.FirstOrDefault(g => g.Id == lastProgressTargetId && !g.Suspended && g.ScanComplete)
             : null;
@@ -195,7 +226,12 @@ namespace AudioBugs.Tutorial
         private Transform Head => useExternalPose ? trackedHead : labCamera == null ? null : labCamera.transform;
         // 桌面射線與畫面中心一致；虛擬到站前端使用另一個位置，不能混作瞄準原點。
         private Vector3 AimPosition => useExternalPose ? trackedAim.position : Head.position;
-        private Vector3 AimForward => useExternalPose ? trackedAim.forward : Head.forward;
+        private Vector3 AimForward {
+            get {
+                var forward = useExternalPose ? trackedAim.forward : Head.forward;
+                return forward;
+            }
+        }
         private bool Inside {
             get {
                 if (Head == null) return false;
@@ -354,11 +390,6 @@ namespace AudioBugs.Tutorial
                 case GamePhase.Tutorial:
                     CompleteTutorial(true);
                     break;
-                case GamePhase.Active:
-                case GamePhase.Return:
-                    if (rules.StationVisited) ConfirmRecycle();
-                    break;
-                case GamePhase.Recycling: CompleteRepair(); break;
                 case GamePhase.EndingVideo: CompleteEndingVideo(); break;
                 case GamePhase.ThankYou:
                     if (rules.LetterOpened) FinishThankYou();
@@ -517,6 +548,8 @@ namespace AudioBugs.Tutorial
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 var view = go.GetComponent<BugView>();
                 view.Present(group, !CanInteract, outsideRoom, wallBetween);
+                if (CaptureInProgress && group.Id == CurrentTargetId)
+                    view.UpdateCaptureSuction(group.CaptureProgress, AimPosition + AimForward * .3f);
             }
             Physics.SyncTransforms();
         }
@@ -742,8 +775,6 @@ namespace AudioBugs.Tutorial
                 var action = rules.Phase switch {
                     GamePhase.Ready => "Start tutorial",
                     GamePhase.Intro or GamePhase.Tutorial => "Skip tutorial (development)",
-                    GamePhase.Active or GamePhase.Return when rules.StationVisited => "Confirm recycle",
-                    GamePhase.Recycling => "Complete placeholder repair",
                     GamePhase.EndingVideo => "Complete placeholder ending",
                     GamePhase.ThankYou => rules.LetterOpened ? "Finish experience" : "Open thank-you letter",
                     GamePhase.Ending => "Write lab result JSON",
