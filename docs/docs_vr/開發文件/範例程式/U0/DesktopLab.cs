@@ -91,6 +91,24 @@ namespace AudioBugs.Tutorial
         public GameRules Rules => rules;
         public string CurrentTargetId { get; private set; }
         public BugState CurrentTarget => rules.Groups.FirstOrDefault(g => g.Id == CurrentTargetId);
+        public bool TryGetCurrentTargetPosition(out Vector3 position)
+        {
+            if (CurrentTargetId != null && views.TryGetValue(CurrentTargetId, out var view) && view != null) {
+                var bugView = view.GetComponent<BugView>();
+                var renderers = bugView != null && bugView.visual != null
+                    ? bugView.visual.GetComponentsInChildren<Renderer>() : view.GetComponentsInChildren<Renderer>();
+                if (renderers.Length > 0) {
+                    var bounds = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                    position = bounds.center;
+                } else position = view.transform.position;
+                return true;
+            }
+            position = default;
+            return false;
+        }
+        public bool CaptureInProgress => CanInteract && CurrentTarget?.ScanComplete == true && CaptureHeld
+            && (rules.Phase == GamePhase.Tutorial || rules.Phase == GamePhase.Active);
         public BugState ProgressTarget => rules.Phase == GamePhase.Tutorial || rules.Phase == GamePhase.Active
             ? CurrentTarget ?? rules.Groups.FirstOrDefault(g => g.Id == lastProgressTargetId && !g.Suspended && g.ScanComplete)
             : null;
@@ -354,11 +372,6 @@ namespace AudioBugs.Tutorial
                 case GamePhase.Tutorial:
                     CompleteTutorial(true);
                     break;
-                case GamePhase.Active:
-                case GamePhase.Return:
-                    if (rules.StationVisited) ConfirmRecycle();
-                    break;
-                case GamePhase.Recycling: CompleteRepair(); break;
                 case GamePhase.EndingVideo: CompleteEndingVideo(); break;
                 case GamePhase.ThankYou:
                     if (rules.LetterOpened) FinishThankYou();
@@ -517,6 +530,8 @@ namespace AudioBugs.Tutorial
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 var view = go.GetComponent<BugView>();
                 view.Present(group, !CanInteract, outsideRoom, wallBetween);
+                if (CaptureInProgress && group.Id == CurrentTargetId)
+                    view.UpdateCaptureSuction(group.CaptureProgress, AimPosition + AimForward * .3f);
             }
             Physics.SyncTransforms();
         }
@@ -742,8 +757,6 @@ namespace AudioBugs.Tutorial
                 var action = rules.Phase switch {
                     GamePhase.Ready => "Start tutorial",
                     GamePhase.Intro or GamePhase.Tutorial => "Skip tutorial (development)",
-                    GamePhase.Active or GamePhase.Return when rules.StationVisited => "Confirm recycle",
-                    GamePhase.Recycling => "Complete placeholder repair",
                     GamePhase.EndingVideo => "Complete placeholder ending",
                     GamePhase.ThankYou => rules.LetterOpened ? "Finish experience" : "Open thank-you letter",
                     GamePhase.Ending => "Write lab result JSON",

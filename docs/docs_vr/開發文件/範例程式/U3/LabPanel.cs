@@ -18,7 +18,6 @@ namespace AudioBugs.Tutorial
         public GameObject mainPage;
         public GameObject collectionPage;
         public GameObject recyclePage;
-        public Button confirmButton;
         public VariantCatalog catalog;
         public Transform cardRoot;
         public CollectionCard cardPrefab;
@@ -74,7 +73,6 @@ namespace AudioBugs.Tutorial
             if (collectionPage != null) collectionPage.SetActive(showCollection);
             if (detailPanel != null) detailPanel.SetActive(showCollection && selectedVariant >= 0);
             if (recyclePage != null) recyclePage.SetActive(recycle);
-            if (confirmButton != null) confirmButton.interactable = recycle && lab.CanInteract;
             lab.uiBusy = pointers.Count > 0;
         }
 
@@ -108,7 +106,6 @@ namespace AudioBugs.Tutorial
             selectedVariant = index;
             detailCard.Show(catalog, index, lab.Rules.Collected.Contains(index));
         }
-        public void ConfirmRecycle() { lab.ConfirmRecycle(); }
         public void StartSession() { lab.BeginSession(); }
         public void CompleteRepair() { lab.CompleteRepair(); }
         public void ClearHover() { pointers.Clear(); if (lab != null) lab.uiBusy = false; }

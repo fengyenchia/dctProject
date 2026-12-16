@@ -5,12 +5,12 @@ flowchart TD
   valid{"具資格／追蹤有效／實際身體仍在圈內？"}
   deny["不開放授權／顯示到站提示"]
   auth["記錄 station_visited／可移開，資格保留"]
-  screen["左手介面顯示確認／左上 HUD 保留 SAN"]
-  click["左手選取回收確認／送出後顯示處理中"]
-  request["RECYCLE_REQUEST／Unity 檢查"]
-  check{"具資格且已到站／追蹤有效／尚未結算？"}
-  reject["拒絕結算／回傳原因／重送不重複回收"]
-  commit["交回捕捉器／固定實收，餘群退場"]
+  screen["左手可操作／取下／捕捉器儲存槽"]
+  click["按住食指 Trigger／放入固定空凹槽後放開"]
+  request["回收進度動畫／處理能量"]
+  check{"進度完成／有效放置／且尚未結算？"}
+  reject["凹槽未放妥／不啟動回收"]
+  commit["固定本場實收／餘群退場"]
   convert["能量轉成金色光球／粒子量依實收"]
   repair["城市修復及 SAN 回到 100／含 0 群，仍能移動"]
   result["固定成果快照／接圖 05 保存與交付"]
@@ -23,7 +23,7 @@ flowchart TD
   valid -->|"否"| deny
   valid -->|"是"| auth
   auth --> screen
-  screen -->|"可移開再確認"| click
+  screen --> click
   click --> request
   request --> check
   check -->|"否"| reject
