@@ -7,6 +7,7 @@ namespace AudioBugs.Tutorial
         public DesktopLab lab;
         public Animator animator;
         public ParticleSystem repairParticles;
+        public RecycleProgress recycleProgress;
         public int particlesPerCapture = 12;
         [Min(.1f)] public float particleOnlySeconds = 3f;
         private bool started;
@@ -28,7 +29,7 @@ namespace AudioBugs.Tutorial
                 if (repairParticles != null) repairParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 return;
             }
-            if (lab.Rules.Phase != GamePhase.Recycling) return;
+            if (lab.Rules.Phase != GamePhase.Recycling || (recycleProgress != null && !recycleProgress.Complete)) return;
             if (!started && lab.CanInteract) {
                 started = true;
                 elapsed = 0f;
