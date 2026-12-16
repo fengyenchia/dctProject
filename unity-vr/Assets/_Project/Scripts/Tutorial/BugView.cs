@@ -64,6 +64,12 @@ namespace AudioBugs.Tutorial
             if (paused) source.Pause(); else source.UnPause();
         }
 
+        public void UpdateCaptureSuction(float progress, Vector3 destination)
+        {
+            if (visual == null) return;
+            visual.position = Vector3.Lerp(transform.position, destination, Mathf.Clamp01(progress));
+        }
+
         private void LateUpdate()
         {
             if (source == null || audioPaused || captureGain <= 0f) return;
