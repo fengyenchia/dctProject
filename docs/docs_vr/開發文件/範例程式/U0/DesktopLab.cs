@@ -659,7 +659,13 @@ namespace AudioBugs.Tutorial
         {
             var forward = Vector3.ProjectOnPlane(Head.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
-            tutorialSpawnPosition = Head.position + Quaternion.LookRotation(forward, Vector3.up) * tutorialLocalOffset;
+            var rotation = Quaternion.LookRotation(forward, Vector3.up);
+            var offset = rotation * tutorialLocalOffset;
+            var distance = offset.magnitude;
+            if (distance > .01f && Physics.Raycast(Head.position, offset / distance, out var obstacle,
+                distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                offset *= Mathf.Clamp01((obstacle.distance - .35f) / distance);
+            tutorialSpawnPosition = Head.position + offset;
             rules.SpawnTutorialTarget(0);
         }
 
@@ -682,7 +688,17 @@ namespace AudioBugs.Tutorial
 
         private bool CompleteTutorial(bool developmentSkip)
         {
-            if (!rules.CompleteTutorial(labRoom != null ? LabRoomPoint : (int?)null, points.Length, fixedPointVariants, developmentSkip)) return false;
+            int? firstPoint = null;
+            if (labRoom != null) firstPoint = LabRoomPoint;
+            else if (spawnPoints.Length != 0) {
+                // Start the first regular group near the entrance so the player can hear it.
+                var tutorialVariant = rules.Groups.FirstOrDefault()?.Variant ?? -1;
+                firstPoint = Enumerable.Range(0, points.Length)
+                    .Where(i => fixedPointVariants == null || fixedPointVariants[i] != tutorialVariant)
+                    .OrderBy(i => Vector3.Distance(points[i], Head.position))
+                    .Select(i => (int?)i).FirstOrDefault();
+            }
+            if (!rules.CompleteTutorial(firstPoint, points.Length, fixedPointVariants, developmentSkip)) return false;
             LockDesktopCursor();
             return true;
         }
