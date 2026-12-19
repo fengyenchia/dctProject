@@ -44,7 +44,7 @@ namespace AudioBugs.Tutorial
             source.spatialBlend = 1f;
             source.rolloffMode = AudioRolloffMode.Linear;
             source.minDistance = 1f;
-            source.maxDistance = 12f;
+            source.maxDistance = 60f;
             source.loop = true;
             source.volume = baseVolume;
             source.Play();

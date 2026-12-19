@@ -15,6 +15,8 @@ namespace AudioBugs.Tutorial
         public RightStickLook look;
         public string reason = "Awaiting calibration";
         public bool calibrated, safe;
+        private bool initialSessionStarted;
+        private bool calibrationRequested;
         private Vector3 physicalCentre;
         private readonly List<XRDisplaySubsystem> displays = new List<XRDisplaySubsystem>();
         private readonly List<XRInputSubsystem> inputs = new List<XRInputSubsystem>();
@@ -38,6 +40,7 @@ namespace AudioBugs.Tutorial
                 return;
             }
             calibrated = safe = false;
+            initialSessionStarted = false;
             lab.calibrationValid = false;
             StopInteraction("Stand at physical centre and Calibrate");
             lab.onCalibrationRequested.AddListener(Calibrate);
@@ -105,10 +108,11 @@ namespace AudioBugs.Tutorial
         {
             RefreshSubsystems();
             var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            bool presenceKnown = head.TryGetFeatureValue(CommonUsages.userPresence, out bool worn);
             return isActiveAndEnabled && foundDisplays.Exists(display => display.running) && foundInputs.Exists(input => input.running)
                 && SessionFocused()
                 && Tracked(XRNode.Head) && Tracked(XRNode.LeftHand) && Tracked(XRNode.RightHand)
-                && head.TryGetFeatureValue(CommonUsages.userPresence, out bool worn) && worn;
+                && (!presenceKnown || worn);
         }
 
         private static bool SessionFocused()
@@ -130,7 +134,21 @@ namespace AudioBugs.Tutorial
         private void Update()
         {
             if (!TrackingReady()) { StopInteraction("Check Link, worn state, focus and both controllers"); return; }
-            if (!calibrated) { StopInteraction("Stand at physical centre and Calibrate"); return; }
+            if (calibrationRequested) {
+                calibrationRequested = false;
+                Calibrate();
+            }
+            if (!calibrated) {
+                if (!initialSessionStarted && lab.Rules.Phase == GamePhase.Ready) {
+                    Calibrate();
+                } else StopInteraction("Stand at physical centre and Calibrate");
+                if (!calibrated) return;
+            }
+            if (!initialSessionStarted && lab.Rules.Phase == GamePhase.Ready) {
+                initialSessionStarted = true;
+                lab.SetPaused(false);
+                lab.BeginSession();
+            }
             float radius = PhysicalRadius;
             if (radius > 1.5f) { StopInteraction("Outside 1.5 m radius; return to centre"); return; }
             safe = true; lab.poseValid = true;
@@ -140,13 +158,23 @@ namespace AudioBugs.Tutorial
         [ContextMenu("Calibrate at physical centre")]
         public void Calibrate()
         {
-            if (!TrackingReady() || lab.trackedHead == null) { StopInteraction("Cannot calibrate without valid Link pose"); return; }
+            if (!TrackingReady() || lab.trackedHead == null) {
+                calibrationRequested = true;
+                StopInteraction("Waiting for Link focus and tracked controllers to calibrate");
+                return;
+            }
             lab.SetPaused(true);
             look.RequireNeutral();
             var head = lab.trackedHead;
-            origin.RotateAround(head.position, Vector3.up, -head.eulerAngles.y);
+            var entry = lab.exitAnchor == null ? Vector3.zero : lab.exitAnchor.position;
+            var station = lab.stationAnchor == null ? lab.defaultStationPosition : lab.stationAnchor.position;
+            var desiredForward = Vector3.ProjectOnPlane(station - entry, Vector3.up);
+            if (desiredForward.sqrMagnitude > .01f) {
+                var currentForward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+                origin.RotateAround(head.position, Vector3.up,
+                    Vector3.SignedAngle(currentForward, desiredForward, Vector3.up) + lab.entranceYawOffset);
+            }
             if (lab.Rules.Phase == GamePhase.Ready) {
-                var entry = lab.exitAnchor == null ? Vector3.zero : lab.exitAnchor.position;
                 origin.position += new Vector3(entry.x - head.position.x, 0f, entry.z - head.position.z);
             }
             physicalCentre = trackingSpace.InverseTransformPoint(head.position);
