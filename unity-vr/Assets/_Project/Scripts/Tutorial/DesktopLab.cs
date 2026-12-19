@@ -50,7 +50,6 @@ namespace AudioBugs.Tutorial
         public bool poseValid = true;
         public bool calibrationValid = true;
         public bool audioReady;
-        public bool enableVoiceRevealPreview;
         public VariantCatalog catalog;
         public UnityEvent onCalibrationRequested = new UnityEvent();
         public UnityEvent onResetRequested = new UnityEvent();
@@ -279,8 +278,6 @@ namespace AudioBugs.Tutorial
                 SyncViews();
                 if (rules.Phase == GamePhase.Active || rules.Phase == GamePhase.Tutorial) {
                     bool tutorial = rules.Phase == GamePhase.Tutorial;
-                    if (!tutorial && enableVoiceRevealPreview && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
-                        TriggerVoiceForDevelopment();
                     CurrentTargetId = FindTargetAndMoveMask();
                     if (CurrentTargetId != null) lastProgressTargetId = CurrentTargetId;
                     bool wasRaining = rules.IsRaining;
@@ -498,17 +495,6 @@ namespace AudioBugs.Tutorial
         {
             var local = room.transform.InverseTransformPoint(position);
             return new Bounds(room.center, room.size).Contains(local);
-        }
-
-        public void TriggerVoiceForDevelopment()
-        {
-            if (!enableVoiceRevealPreview || !poseValid || !Inside || rules.Paused || rules.Phase != GamePhase.Active) return;
-            var visibleIds = rules.Groups.Where(g => {
-                if (!views.TryGetValue(g.Id, out var view)) return false;
-                var direction = view.transform.position - Head.position;
-                return direction.magnitude <= 8f && Vector3.Angle(Head.forward, direction) <= 60f;
-            }).Select(g => g.Id).ToArray();
-            rules.Reveal(visibleIds);
         }
 
         private void SyncViews()

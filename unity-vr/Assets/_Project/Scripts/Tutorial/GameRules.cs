@@ -15,7 +15,6 @@ namespace AudioBugs.Tutorial
         public int Variant;
         public float ScanSeconds { get; private set; }
         public float CaptureSeconds { get; private set; }
-        public float VoiceAge = -1f;
         public bool Suspended;
         public float MotionSeconds;
         public float ScanProgress => ScanSeconds / StageSeconds;
@@ -23,9 +22,7 @@ namespace AudioBugs.Tutorial
         public bool ScanComplete => ScanSeconds >= StageSeconds;
         public float Progress => CaptureProgress;
         public float Gain => 1f - CaptureProgress;
-        public float VoiceVisibility => VoiceAge < 0f || VoiceAge >= 4f ? 0f
-            : VoiceAge <= 3f ? VoiceAge / 3f : 4f - VoiceAge;
-        public float Visibility => Suspended ? 0f : Math.Max(ScanProgress, VoiceVisibility);
+        public float Visibility => Suspended ? 0f : ScanProgress;
 
         internal void AdvanceInteraction(float delta, bool captureHeld)
         {
@@ -148,16 +145,6 @@ namespace AudioBugs.Tutorial
             Phase = GamePhase.Ending; return true;
         }
 
-        // 只有已經通過 AEC/VAD 或開發事件的發聲才呼叫此方法。
-        public bool Reveal(IEnumerable<string> eligibleIds)
-        {
-            if (Paused || Phase != GamePhase.Active) return false;
-            var ids = new HashSet<string>(eligibleIds);
-            foreach (var group in groups)
-                if (!group.Suspended && ids.Contains(group.Id)) group.VoiceAge = 0f;
-            return true;
-        }
-
         public string Tick(float delta, string aimedId, bool captureHeld)
         {
             if (Paused || Phase != GamePhase.Active || !IsValidDelta(delta)) return null;
@@ -188,8 +175,6 @@ namespace AudioBugs.Tutorial
                 ExplorationSeconds = step >= toWeather ? boundary : ExplorationSeconds + step;
                 SanValue = Math.Max(0f, SanValue - step * loss);
                 target?.AdvanceInteraction(step, captureHeld);
-                foreach (var group in groups)
-                    if (!group.Suspended && group.VoiceAge >= 0f) group.VoiceAge += step;
 
                 if (step >= toZero || SanValue <= 0f) {
                     SanValue = 0f;

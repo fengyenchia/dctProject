@@ -30,7 +30,6 @@
 | --- | --- |
 | VR 遊戲 | Unity 6.3 LTS（6000.3.19f1）、C#、URP、OpenXR、XR Interaction Toolkit。 |
 | 頭戴與控制器 | Quest 3／Touch Plus，透過 USB Link 線連接 Windows 電腦；遊戲由電腦執行。 |
-| 聲音互動 | 頭戴內建喇叭播放空間聲音。發聲顯現及其收音處理保留規劃，本階段先不做。 |
 | 本機串接服務（Gateway） | Node.js、TypeScript、WebSocket、SQLite，使用 pnpm 管理套件，處理成果保存、背景上傳與收藏票列印。 |
 | 網頁 | Next.js、React、TypeScript、pnpm；home 主視覺、results 卡片總覽／個人成果、about 團隊介紹。管理頁後續選配。 |
 | 線上服務 | 原型規劃使用 Vercel／Neon；網頁顯示公開成果圖鑑與感謝信，不播放聲音。 |

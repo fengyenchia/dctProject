@@ -565,7 +565,6 @@ MonoBehaviour:
   poseValid: 0
   calibrationValid: 0
   audioReady: 0
-  enableVoiceRevealPreview: 0
   catalog: {fileID: 0}
   onCalibrationRequested:
     m_PersistentCalls:

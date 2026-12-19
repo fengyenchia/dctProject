@@ -50,7 +50,6 @@ namespace AudioBugs.Tutorial
         public bool poseValid = true;
         public bool calibrationValid = true;
         public bool audioReady;
-        public bool enableVoiceRevealPreview;
         public VariantCatalog catalog;
         public UnityEvent onCalibrationRequested = new UnityEvent();
         public UnityEvent onResetRequested = new UnityEvent();
@@ -86,11 +85,29 @@ namespace AudioBugs.Tutorial
         private static readonly Vector3[] LabRayPath = {
             new(0f, 3f, 10f), new(1.6f, 3.2f, 11f), new(0f, 3.1f, 12.5f), new(-1.4f, 3f, 11f)
         };
-        private Vector3 TutorialPosition => tutorialPoint == null ? ExitPosition + new Vector3(0, 1.3f, 3f) : tutorialPoint.position;
-        private readonly Vector3 station = new Vector3(0f, .9f, 14f);
+        [Header("Entrance and tutorial adjustment")]
+        public float entranceYawOffset;
+        public Vector3 tutorialLocalOffset = new Vector3(0f, 0f, 2f);
+        private Vector3 tutorialSpawnPosition;
+        private Vector3 TutorialPosition => tutorialPoint == null ? tutorialSpawnPosition : tutorialPoint.position;
+        [Header("Default recycle station (world position)")]
+        public Vector3 defaultStationPosition = new Vector3(0f, 2.16f, 14f);
         public GameRules Rules => rules;
         public string CurrentTargetId { get; private set; }
         public BugState CurrentTarget => rules.Groups.FirstOrDefault(g => g.Id == CurrentTargetId);
+        public bool TryGetCurrentAimPose(out Vector3 position, out Quaternion rotation)
+        {
+            if (CurrentTargetId != null && mask != null && mask.activeSelf) {
+                // The mask is placed at the actual ray hit point, which is the
+                // same point shown by the aiming dot.
+                position = mask.transform.position;
+                rotation = mask.transform.rotation;
+                return true;
+            }
+            position = default;
+            rotation = default;
+            return false;
+        }
         public bool TryGetCurrentTargetPosition(out Vector3 position)
         {
             if (CurrentTargetId != null && views.TryGetValue(CurrentTargetId, out var view) && view != null) {
@@ -115,12 +132,13 @@ namespace AudioBugs.Tutorial
         public Vector3 PlayerHeadPosition => Head.position;
         public bool CanInteract => !rules.Paused && poseValid && calibrationValid && Inside;
         internal Behaviour EndingPresenter { get; set; }
-        private Vector3 StationPosition => stationAnchor == null ? station : stationAnchor.position;
+        private Vector3 StationPosition => stationAnchor == null ? defaultStationPosition : stationAnchor.position;
         private Vector3 ExitPosition => exitAnchor == null
             ? Vector3.zero : exitAnchor.position;
 
         private void Start()
         {
+            StartCoroutine(PlacePlayerAtEntrance());
             if (revealShader == null) { Debug.LogError("Assign PrototypeReveal shader first."); enabled = false; return; }
             if (useExternalPose && (trackedHead == null || trackedAim == null)) {
                 Debug.LogError("Assign Tracked Head and Tracked Aim for external pose mode."); enabled = false; return;
@@ -167,7 +185,7 @@ namespace AudioBugs.Tutorial
                 points[8] = LabRayPath[0];
             }
             if (createLabGeometry && spawnPoints.Length == 0) labRoom = CreateLabRoom();
-            if (stationAnchor == null) MakeSolid("LabStation", station, new Vector3(.6f, .5f, .3f));
+            if (stationAnchor == null) MakeSolid("LabStation", StationPosition, new Vector3(1.2f, .8f, .6f));
             if (createLabGeometry && FindFirstObjectByType<NavMeshSurface>() == null) {
                 var surface = gameObject.AddComponent<NavMeshSurface>();
                 surface.collectObjects = CollectObjects.Volume;
@@ -213,7 +231,12 @@ namespace AudioBugs.Tutorial
         private Transform Head => useExternalPose ? trackedHead : labCamera == null ? null : labCamera.transform;
         // 桌面射線與畫面中心一致；虛擬到站前端使用另一個位置，不能混作瞄準原點。
         private Vector3 AimPosition => useExternalPose ? trackedAim.position : Head.position;
-        private Vector3 AimForward => useExternalPose ? trackedAim.forward : Head.forward;
+        private Vector3 AimForward {
+            get {
+                var forward = useExternalPose ? trackedAim.forward : Head.forward;
+                return forward;
+            }
+        }
         private bool Inside {
             get {
                 if (Head == null) return false;
@@ -255,8 +278,6 @@ namespace AudioBugs.Tutorial
                 SyncViews();
                 if (rules.Phase == GamePhase.Active || rules.Phase == GamePhase.Tutorial) {
                     bool tutorial = rules.Phase == GamePhase.Tutorial;
-                    if (!tutorial && enableVoiceRevealPreview && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
-                        TriggerVoiceForDevelopment();
                     CurrentTargetId = FindTargetAndMoveMask();
                     if (CurrentTargetId != null) lastProgressTargetId = CurrentTargetId;
                     bool wasRaining = rules.IsRaining;
@@ -476,17 +497,6 @@ namespace AudioBugs.Tutorial
             return new Bounds(room.center, room.size).Contains(local);
         }
 
-        public void TriggerVoiceForDevelopment()
-        {
-            if (!enableVoiceRevealPreview || !poseValid || !Inside || rules.Paused || rules.Phase != GamePhase.Active) return;
-            var visibleIds = rules.Groups.Where(g => {
-                if (!views.TryGetValue(g.Id, out var view)) return false;
-                var direction = view.transform.position - Head.position;
-                return direction.magnitude <= 8f && Vector3.Angle(Head.forward, direction) <= 60f;
-            }).Select(g => g.Id).ToArray();
-            rules.Reveal(visibleIds);
-        }
-
         private void SyncViews()
         {
             var activeIds = new HashSet<string>(rules.Groups.Select(g => g.Id));
@@ -645,7 +655,28 @@ namespace AudioBugs.Tutorial
             if (automaticDemos) SpawnTutorialTarget();
             LockDesktopCursor();
         }
-        public void SpawnTutorialTarget() => rules.SpawnTutorialTarget(0);
+        public void SpawnTutorialTarget()
+        {
+            var forward = Vector3.ProjectOnPlane(Head.forward, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
+            tutorialSpawnPosition = Head.position + Quaternion.LookRotation(forward, Vector3.up) * tutorialLocalOffset;
+            rules.SpawnTutorialTarget(0);
+        }
+
+        private System.Collections.IEnumerator PlacePlayerAtEntrance()
+        {
+            // Wait for the simulator / XR tracking pose before aligning the rig.
+            yield return null;
+            if (!useExternalPose || xrLocomotionRoot == null || trackedHead == null || exitAnchor == null)
+                yield break;
+            var direction = Vector3.ProjectOnPlane(StationPosition - ExitPosition, Vector3.up);
+            if (direction.sqrMagnitude > .01f)
+                xrLocomotionRoot.RotateAround(trackedHead.position, Vector3.up,
+                    Vector3.SignedAngle(Vector3.ProjectOnPlane(trackedHead.forward, Vector3.up), direction, Vector3.up) + entranceYawOffset);
+            var offset = ExitPosition - trackedHead.position;
+            offset.y = ExitPosition.y - xrLocomotionRoot.position.y;
+            xrLocomotionRoot.position += offset;
+        }
 
         public bool CompleteTutorial() => CompleteTutorial(false);
 
