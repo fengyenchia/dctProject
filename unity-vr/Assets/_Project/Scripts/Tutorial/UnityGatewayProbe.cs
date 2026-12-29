@@ -125,8 +125,13 @@ namespace AudioBugs.Tutorial
             }
             if (recoveryFailed) return;
             if (automaticConnection && !connected && !connecting && Time.unscaledTime >= nextConnect) Connect();
-            if (automaticResultSave && connected && !resultSaved && lab != null && lab.Rules.Phase == GamePhase.Ending && Time.unscaledTime >= nextResult) {
-                nextResult = Time.unscaledTime + 3; SendCurrentResult();
+            if (automaticResultSave && !resultSaved && lab != null && lab.Rules.Phase == GamePhase.Ending && Time.unscaledTime >= nextResult) {
+                nextResult = Time.unscaledTime + 3;
+                if (connected) SendCurrentResult();
+                else {
+                    // Gateway 未連線也先落盤，避免斷線期間關閉 Unity 而遺失成果；重連後照常傳送。
+                    try { SavePending(); } catch (Exception error) { status = error.Message; Debug.LogWarning(status); }
+                }
             }
             if (connected && Time.unscaledTime >= nextSnapshot) { nextSnapshot = Time.unscaledTime + 1; SendSnapshot(); }
         }
@@ -170,21 +175,26 @@ namespace AudioBugs.Tutorial
             if (!connected || sending || lab == null || lab.Rules.Phase != GamePhase.Ending) return;
             sending = true;
             try {
-                if (pending == null) pending = MakeResult();
-                string json = JsonUtility.ToJson(pending, true);
-                string path = Path.Combine(Application.persistentDataPath, "pending-" + pending.payload.result_id + ".json");
-                // 寫檔失敗時保留同一結果，下次仍先重試寫檔，成功後才可傳送。
-                if (!File.Exists(path)) {
-                    string temp = path + ".tmp";
-                    File.WriteAllText(temp, json);
-                    File.Move(temp, path);
-                    Debug.Log("Pending result: " + path);
-                } else if (File.ReadAllText(path) != json) throw new InvalidDataException("Pending result conflict");
-                publicToken = pending.payload.token;
+                SavePending();
                 await Send(JsonUtility.ToJson(pending));
                 status = "Waiting for RESULT_SAVED";
             } catch (Exception error) { status = error.Message; Debug.LogWarning(status); }
             finally { sending = false; }
+        }
+
+        private void SavePending()
+        {
+            if (pending == null) pending = MakeResult();
+            string json = JsonUtility.ToJson(pending, true);
+            string path = Path.Combine(Application.persistentDataPath, "pending-" + pending.payload.result_id + ".json");
+            // 寫檔失敗時保留同一結果，下次仍先重試寫檔，成功後才可傳送。
+            if (!File.Exists(path)) {
+                string temp = path + ".tmp";
+                File.WriteAllText(temp, json);
+                File.Move(temp, path);
+                Debug.Log("Pending result: " + path);
+            } else if (File.ReadAllText(path) != json) throw new InvalidDataException("Pending result conflict");
+            publicToken = pending.payload.token;
         }
 
         private async System.Threading.Tasks.Task Send(string json)
