@@ -2583,6 +2583,7 @@ GameObject:
   - component: {fileID: 732456100}
   - component: {fileID: 732456099}
   - component: {fileID: 2099334401}
+  - component: {fileID: 2099334402}
   m_Layer: 0
   m_Name: DesktopLab
   m_TagString: Untagged
@@ -5447,6 +5448,25 @@ MonoBehaviour:
   capturePulseStrength: 0.12
   capturePulseSeconds: 0.08
   capturePulseInterval: 0.07
+--- !u!114 &2099334402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 732456098}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c1caa2b32d6e4698bcebb92d6768553, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioBugs.Tutorial.UnityGatewayProbe
+  lab: {fileID: 732456099}
+  connected: 0
+  resultSaved: 0
+  status: Not connected
+  publicToken: 
+  automaticConnection: 1
+  automaticResultSave: 1
 --- !u!1 &2100000000
 GameObject:
   m_ObjectHideFlags: 0
