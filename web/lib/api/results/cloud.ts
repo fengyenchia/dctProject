@@ -13,10 +13,9 @@ export function isResult(value: unknown, token?: string): value is Result {
     && typeof p.recipe_version === 'string' && p.recipe_version.length > 0
     && Array.isArray(p.variants) && p.variants.length === p.capture_count && new Set(p.variants.map(v => v?.variant_id)).size === p.capture_count
     && p.variants.every(v => v && /^(?:[AB][1-4]|C[1-3])$/.test(v.variant_id) && v.image_id === v.variant_id
-      && v.stem_id === `stem-${v.variant_id}` && typeof v.name === 'string' && v.name.length <= 100
-      && typeof v.source_label === 'string' && v.source_label.length <= 200)
-    && Array.isArray(p.melody?.stem_ids) && p.melody.stem_ids.length === p.capture_count
-    && p.melody.stem_ids.every((id, i) => id === `stem-${p.variants[i].variant_id}`);
+      && v.sound_id === v.variant_id
+      && typeof v.name === 'string' && v.name.length <= 100
+      && typeof v.source_label === 'string' && v.source_label.length <= 200);
 }
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';

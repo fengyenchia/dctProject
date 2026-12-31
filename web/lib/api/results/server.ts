@@ -1,4 +1,5 @@
 import 'server-only';
+import axios from 'axios';
 import { demoResults } from '@/lib/fixtures/demo-results';
 import { GALLERY_PAGE_SIZE, toResultCard, type Result, type ResultGallery } from './types';
 import { readCloudResult, readCloudGallery, isResult } from './cloud';
@@ -12,9 +13,11 @@ export async function loadResult(token: string): Promise<Result | null> {
   try {
     if (process.env.DATABASE_URL) return await readCloudResult(token);
     if (!process.env.GATEWAY_HTTP_BASE) return null;
-    const response = await fetch(`${process.env.GATEWAY_HTTP_BASE}/results/${encodeURIComponent(token)}`, { cache: 'no-store' });
-    if (!response.ok) return null;
-    const value: unknown = await response.json();
+    const response = await axios.get<unknown>(`${process.env.GATEWAY_HTTP_BASE}/results/${encodeURIComponent(token)}`, {
+      headers: { 'Cache-Control': 'no-cache' },
+      timeout: 10000,
+    });
+    const value: unknown = response.data;
     return isResult(value, token) ? value : null;
   } catch { return null; }
 }

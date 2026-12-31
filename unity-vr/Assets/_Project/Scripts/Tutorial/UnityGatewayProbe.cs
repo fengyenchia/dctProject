@@ -210,7 +210,7 @@ namespace AudioBugs.Tutorial
                 string id = GameRules.VariantCode(index);
                 string type = id.Substring(0, 1);
                 return new Item { type_id = type, variant_id = id, name = lab.catalog == null ? VariantCatalog.DefaultName(index) : lab.catalog.Name(index),
-                    source_id = "source-" + id, source_label = lab.catalog == null ? VariantCatalog.DefaultSource(index) : lab.catalog.Source(index), stem_id = "stem-" + id, image_id = id };
+                    source_id = "source-" + id, source_label = lab.catalog == null ? VariantCatalog.DefaultSource(index) : lab.catalog.Source(index), sound_id = id, image_id = id };
             }).ToArray();
             var bytes = new byte[32];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
@@ -219,13 +219,7 @@ namespace AudioBugs.Tutorial
                     completed_at = DateTime.UtcNow.ToString("o"), variants = items,
                     san = lab.Rules.San, capture_count = items.Length,
                     asset_version = lab.catalog == null ? "prototype-2" : lab.catalog.assetVersion,
-                    recipe_version = lab.catalog == null ? "stems-1" : lab.catalog.recipeVersion,
-                    melody = new Melody {
-                        bpm = lab.catalog == null ? 100 : lab.catalog.bpm,
-                        beats_per_bar = lab.catalog == null ? 4 : lab.catalog.beatsPerBar,
-                        bars = lab.catalog == null ? 4 : lab.catalog.bars,
-                        stem_ids = items.Select(item => item.stem_id).ToArray()
-                    } } };
+                    recipe_version = lab.catalog == null ? "individual-sounds-1" : lab.catalog.recipeVersion } };
         }
 
         private void OnGUI()
@@ -270,14 +264,12 @@ namespace AudioBugs.Tutorial
         [Serializable] private sealed class Envelope { public int schema_version = 1; public string type = "RESULT_READY"; public string event_id; public string session_id; public int revision = 1; public Payload payload; }
         [Serializable] private sealed class Payload {
             public string result_id, token, completed_at;
-            public string layout_id = "vr-prototype-1", asset_version = "prototype-1", recipe_version = "stems-1";
+            public string layout_id = "vr-prototype-1", asset_version = "prototype-1", recipe_version = "individual-sounds-1";
             public int san, capture_count;
             public bool recycled = true;
             public Item[] variants;
-            public Melody melody;
             public string repair_id = "repair-demo";
         }
-        [Serializable] private sealed class Item { public string type_id, variant_id, name, source_id, source_label, stem_id, image_id; }
-        [Serializable] private sealed class Melody { public int bpm = 100, beats_per_bar = 4, bars = 4; public string[] stem_ids; }
+        [Serializable] private sealed class Item { public string type_id, variant_id, name, source_id, source_label, sound_id, image_id; }
     }
 }

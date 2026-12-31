@@ -28,6 +28,7 @@
 # Local environment values; keep examples
 **/.env*
 !**/.env.example
+!**/.env.local.example
 
 # OS metadata
 .DS_Store

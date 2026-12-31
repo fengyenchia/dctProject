@@ -22,9 +22,9 @@ CREATE TABLE IF NOT EXISTS results(result_id TEXT PRIMARY KEY, session_id TEXT U
 CREATE TABLE IF NOT EXISTS outbox(result_id TEXT PRIMARY KEY REFERENCES results(result_id), status TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS print_jobs(job_id TEXT PRIMARY KEY, result_id TEXT UNIQUE NOT NULL REFERENCES results(result_id), status TEXT NOT NULL);`);
 
-type Item = { variant_id: string; stem_id: string };
+type Item = { variant_id: string; sound_id: string };
 type Payload = { result_id: string; token: string; san: number; capture_count: number; recycled: boolean;
- variants: Item[]; melody: { stem_ids: string[] }; [key: string]: unknown };
+ variants: Item[]; [key: string]: unknown };
 type Envelope = { schema_version: number; type: string; event_id: string; session_id: string; revision: number; payload: Payload };
 
 function valid(value: unknown): value is Envelope {
@@ -40,9 +40,9 @@ function valid(value: unknown): value is Envelope {
     && (p.san === 100 || (p.capture_count > 0 && p.san === 100 - 20 * p.capture_count))
     && p.recycled === true && Array.isArray(p.variants)
     && p.variants.length === p.capture_count && new Set(p.variants.map(v => v?.variant_id)).size === p.capture_count
-    && p.variants.every(v => /^(?:[AB][1-4]|C[1-3])$/.test(v?.variant_id) && v.stem_id === `stem-${v.variant_id}`)
+    && p.variants.every(v => /^(?:[AB][1-4]|C[1-3])$/.test(v?.variant_id) && v.sound_id === v.variant_id)
     && p.variants.every(v => ['name', 'source_label', 'image_id'].every(field => typeof (v as Record<string, unknown>)[field] === 'string'))
-    && Array.isArray(p.melody?.stem_ids) && JSON.stringify(p.melody.stem_ids) === JSON.stringify(p.variants.map(v => v.stem_id));
+    ;
 }
 
 function canonical(value: unknown): string {

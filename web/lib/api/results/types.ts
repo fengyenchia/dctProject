@@ -9,8 +9,7 @@ export type Result = {
   san: number;
   recycled: boolean;
   repair_id: string;
-  variants: Array<{ variant_id: string; name: string; source_label: string; image_id: string; stem_id: string }>;
-  melody: { bpm: number; beats_per_bar: number; bars: number; stem_ids: string[] };
+  variants: Array<{ variant_id: string; name: string; source_label: string; image_id: string; sound_id: string }>;
 };
 
 // 總覽只傳公開卡片資料；不帶 session、SAN、裝置狀態或完整配方。

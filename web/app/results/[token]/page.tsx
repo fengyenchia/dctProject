@@ -2,6 +2,7 @@ import { loadResult } from "@/lib/api/results/server";
 import ResultIcon from "@/components/common/ResultIcon";
 import Link from "next/link";
 import { encyclopedia } from "@/lib/api/results/encyclopedia";
+import BugSoundButton from "@/components/results/BugSoundButton";
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Result' };
@@ -29,10 +30,10 @@ export default async function ResultPage({
     ? "謝謝你走進這座城市，聽見街道上的聲音。"
     : "這些聲音讓更多街角得以修復。謝謝你一路探索。";
 
-  const assetVersion = encodeURIComponent(result.asset_version);
+  const assetVersion = result.asset_version;
 
-  function renderEntry(item: (typeof encyclopedia)[number], captured: boolean) {
-    const iconUrl = `/assets/${assetVersion}/images/${encodeURIComponent(item.image_id)}.png`;
+  function renderEntry(item: (typeof encyclopedia)[number], captured: boolean, soundId?: string) {
+    const iconUrl = `/assets/${encodeURIComponent(assetVersion)}/images/${encodeURIComponent(item.image_id)}.png`;
     return (
       <li className="content-panel" key={item.variant_id}>
         <div className={captured ? undefined : "saturate-[.2] opacity-60"}>
@@ -40,6 +41,7 @@ export default async function ResultPage({
         </div>
         <h2>{item.name}</h2>
         <p className="page-note">{item.source_label} · {captured ? "已收集" : "未收集"}</p>
+        {captured && soundId && <BugSoundButton assetVersion={assetVersion} soundId={soundId} name={item.name} />}
       </li>
     );
   }
@@ -50,12 +52,12 @@ export default async function ResultPage({
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="音虫圖鑑">
         {encyclopedia.map(entry => {
           const match = collected.get(entry.variant_id);
-          return renderEntry(match ?? entry, match !== undefined);
+          return renderEntry(match ?? entry, match !== undefined, match?.sound_id);
         })}
       </ul>
       {legacy.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="舊版收藏">
-          {legacy.map(item => renderEntry(item, true))}
+          {legacy.map(item => renderEntry(item, true, item.sound_id))}
         </ul>
       )}
       <p className="page-note">

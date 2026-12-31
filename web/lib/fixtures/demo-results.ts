@@ -17,7 +17,6 @@ export function demoResults(): Result[] {
       capture_count: count,
       san: 100,
       variants,
-      melody: { ...demo.payload.melody, stem_ids: variants.map(item => item.stem_id) },
     };
   });
 }
