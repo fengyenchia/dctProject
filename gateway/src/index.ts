@@ -2,9 +2,13 @@ import { createServer } from 'node:http';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
+import { loadEnvFile } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createAdmin } from './gateway-admin.js';
+
+const envPath = resolve('.env');
+if (existsSync(envPath)) loadEnvFile(envPath);
 
 const data = resolve('data');
 mkdirSync(data, { recursive: true });
@@ -70,6 +74,40 @@ let active: WebSocket | undefined;
 let activeSession: string | undefined;
 let delivery: { getStatus(id: string): unknown; list(): unknown[]; confirmHandoff(id: string, mode: 'printed'): unknown; reprint(id: string): Promise<unknown>; start(): void } | undefined;
 const admin = createAdmin({ db, key, unity: () => ({ socket: active, session: activeSession }), delivery: () => delivery });
+const ingestUrl = process.env.CLOUD_INGEST_URL;
+const ingestSecret = process.env.INGEST_SECRET;
+let uploading = false;
+async function uploadPending(): Promise<void> {
+  if (!ingestUrl || !ingestSecret || uploading) return;
+  uploading = true;
+  try {
+    const rows = db.prepare(`SELECT r.result_id, r.session_id, r.payload_json FROM outbox o
+      JOIN results r ON r.result_id=o.result_id WHERE o.status='pending' ORDER BY r.rowid LIMIT 20`).all();
+    for (const row of rows) {
+      try {
+        const response = await fetch(ingestUrl, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ingestSecret}` },
+          body: JSON.stringify({ schema_version: 1, session_id: row.session_id, payload: JSON.parse(String(row.payload_json)) }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+          console.error(`Cloud upload ${row.result_id}: HTTP ${response.status}`);
+          break;
+        }
+        db.prepare("UPDATE outbox SET status='uploaded' WHERE result_id=?").run(row.result_id);
+      } catch (error) {
+        console.error(`Cloud upload ${row.result_id}:`, error);
+        break;
+      }
+    }
+  } finally { uploading = false; }
+}
+if (ingestUrl && ingestSecret) {
+  setInterval(() => { void uploadPending(); }, 15000);
+  void uploadPending();
+} else if (ingestUrl || ingestSecret) {
+  console.error('Cloud upload requires both CLOUD_INGEST_URL and INGEST_SECRET');
+}
 wss.on('connection', socket => {
   let session: string | undefined;
   const timeout = setTimeout(() => socket.close(1008, 'Handshake required'), 5000);
@@ -89,6 +127,7 @@ wss.on('connection', socket => {
       if (!valid(message) || message.session_id !== session) throw new Error('Invalid result');
       save(message);
       socket.send(JSON.stringify({ type: 'RESULT_SAVED', session_id: session, event_id: message.event_id, result_id: message.payload.result_id }));
+      void uploadPending();
     } catch (error) { socket.send(JSON.stringify({ type: 'ERROR', message: error instanceof Error ? error.message : 'Rejected' })); }
   });
 });
